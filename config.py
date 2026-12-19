@@ -1,6 +1,6 @@
 # config.py
 
-PORTFOLIO_STOCKS = ["NVDA", "GOOG", "TSM", "AMZN", "META"]
+PORTFOLIO_STOCKS = ["NVDA", "GOOGL", "TSM", "AMZN", "META"]
 WATCHLIST_STOCKS = ["AAPL"]
 
 WATCHLIST_TARGETS = {
@@ -17,7 +17,7 @@ BENCHMARKS = {
 # ชื่อเต็มช่วยให้ Tavily ค้นข่าวแม่นขึ้น ไม่สับสน Ticker
 TICKER_NAMES = {
     "NVDA": "Nvidia NVDA",
-    "GOOG": "Alphabet Google GOOG",
+    "GOOG": "Alphabet Google GOOGL",
     "TSM": "TSMC Taiwan Semiconductor TSM",
     "AMZN": "Amazon AMZN",
     "META": "Meta Platforms META",
