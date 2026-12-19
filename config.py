@@ -1,0 +1,8 @@
+# config.py
+
+PORTFOLIO_STOCKS = ["NVDA", "GOOG", "TSM", "AMZN", "META"]
+WATCHLIST_STOCKS = ["AAPL"]
+
+WATCHLIST_TARGETS = {
+    "AAPL": [312, 302, 292],
+}
