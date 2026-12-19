@@ -25,7 +25,7 @@ An automated multi-agent AI workflow built with **LangGraph** and **Python** tha
 ## Project Structure
 
 ```text
-morning_agent_team/
+stock-briefing-agents/
 ├── .github/workflows/
 │   └── morning_briefing.yml   # Scheduled GitHub Actions workflow
 ├── assets/
@@ -43,8 +43,8 @@ morning_agent_team/
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/teera-n/morning-agent-team-.git
-cd morning-agent-team-
+git clone https://github.com/teera-n/stock-briefing-agents.git
+cd stock-briefing-agents
 ```
 
 ### 2. Set up a virtual environment & install dependencies
