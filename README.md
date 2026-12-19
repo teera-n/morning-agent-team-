@@ -43,7 +43,7 @@ morning_agent_team/
 
 ### 1. Clone the repository
 ```bash
-git clone [https://github.com/teera-n/morning-agent-team-.git](https://github.com/teera-n/morning-agent-team-.git)
+git clone https://github.com/teera-n/morning-agent-team-.git
 cd morning-agent-team-
 ```
 
