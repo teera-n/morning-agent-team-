@@ -50,7 +50,6 @@ def send_to_discord(report: str, username: str = "SYNTHESIZER"):
 
     for i, chunk in enumerate(chunks, start=1):
         payload = {
-            "username": username,
             "content": chunk,
         }
         try:
