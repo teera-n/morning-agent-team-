@@ -1,18 +1,20 @@
 # agents.py
 import os
+from concurrent.futures import ThreadPoolExecutor
 import yfinance as yf
 from dotenv import load_dotenv
 from tavily import TavilyClient
 from langchain_google_genai import ChatGoogleGenerativeAI
 from langchain_core.prompts import ChatPromptTemplate
 
-from config import WATCHLIST_TARGETS
+from config import BENCHMARKS, TICKER_NAMES, WATCHLIST_TARGETS
 from state import AgentState, Directive, DispatchPlan
 
 load_dotenv()
 
 llm = ChatGoogleGenerativeAI(model="gemini-helium", temperature=0.2)
 tavily = TavilyClient(api_key=os.getenv("TAVILY_API_KEY"))
+
 
 def extract_text(content) -> str:
     if isinstance(content, list):
@@ -25,133 +27,218 @@ def extract_text(content) -> str:
         return "\n".join(parts)
     return str(content)
 
-def fetch_market_data(ticker: str) -> str:
-    """ดึงราคาปิดล่าสุดและ % Change จริงจาก Yahoo Finance"""
+
+def fetch_benchmark_data(symbol: str, label: str) -> str:
+    """ดึงราคาปิดและ % Change ของดัชนีอ้างอิง"""
     try:
-        hist = yf.Ticker(ticker).history(period="5d")
+        hist = yf.Ticker(symbol).history(period="10d")
+        if hist.empty or len(hist) < 2:
+            return f"- {label} ({symbol}): Unavailable"
+        latest = float(hist["Close"].iloc[-1])
+        prev = float(hist["Close"].iloc[-2])
+        pct_1d = ((latest - prev) / prev) * 100
+        last_date = hist.index[-1].strftime("%Y-%m-%d")
+        return f"- {label}: {latest:,.2f} ({pct_1d:+.2f}%) [as of {last_date}]"
+    except Exception as e:
+        return f"- {label}: Error ({e})"
+
+
+def fetch_stock_data(ticker: str) -> str:
+    """ดึงราคาปิดจริง, 1D%, 5D%, Relative Volume และเทียบ Watchlist Targets"""
+    try:
+        hist = yf.Ticker(ticker).history(period="1mo")
         if hist.empty or len(hist) < 2:
             return f"- {ticker}: Price data unavailable"
 
         latest_close = float(hist["Close"].iloc[-1])
         prev_close = float(hist["Close"].iloc[-2])
-        pct_change = ((latest_close - prev_close) / prev_close) * 100
+        pct_1d = ((latest_close - prev_close) / prev_close) * 100
         last_date = hist.index[-1].strftime("%Y-%m-%d")
 
-        line = f"- {ticker}: Close ${latest_close:.2f} ({pct_change:+.2f}%) as of {last_date}"
+        # 5-day trend
+        pct_5d_str = ""
+        if len(hist) >= 6:
+            close_5d = float(hist["Close"].iloc[-6])
+            pct_5d = ((latest_close - close_5d) / close_5d) * 100
+            pct_5d_str = f" | 5D: {pct_5d:+.2f}%"
+
+        # Relative volume vs 20D average
+        vol_str = ""
+        if "Volume" in hist.columns and len(hist) >= 5:
+            latest_vol = float(hist["Volume"].iloc[-1])
+            avg_vol = float(hist["Volume"].iloc[:-1].tail(20).mean())
+            if avg_vol > 0 and latest_vol > 0:
+                rel_vol = latest_vol / avg_vol
+                vol_str = f" | Vol: {rel_vol:.2f}x avg"
+
+        line = (
+            f"- {ticker}: Close ${latest_close:.2f} ({pct_1d:+.2f}%)"
+            f"{pct_5d_str}{vol_str} [as of {last_date}]"
+        )
 
         if ticker in WATCHLIST_TARGETS:
             targets = sorted(WATCHLIST_TARGETS[ticker], reverse=True)
             hit = [t for t in targets if latest_close <= t]
             if hit:
                 hit_str = ", ".join(f"${t}" for t in hit)
-                line += f" | TARGET ALERT: Hit {hit_str}"
+                line += f" | TARGET ALERT: HIT {hit_str}"
             else:
                 nearest = max(targets)
                 gap_pct = ((latest_close - nearest) / nearest) * 100
-                line += f" | Targets {targets}: Above nearest (${nearest}) by +{gap_pct:.2f}%"
+                line += f" | Targets {targets}: +{gap_pct:.2f}% above nearest (${nearest})"
 
         return line
     except Exception as e:
         return f"- {ticker}: Price fetch error ({e})"
 
+
+def fetch_ticker_news(ticker: str) -> str:
+    """ดึงข่าวล่าสุด 24 ชม. ของหุ้นรายตัว"""
+    search_name = TICKER_NAMES.get(ticker, ticker)
+    try:
+        response = tavily.search(
+            query=f"{search_name} stock news earnings analyst catalyst",
+            topic="news",
+            days=1,
+            max_results=3,
+        )
+        articles = response.get("results", [])
+        if not articles:
+            return f"### {ticker}\n- No material news in the last 24h.\n"
+
+        lines = [f"### {ticker}"]
+        for a in articles:
+            pub_date = a.get("published_date", "N/A")
+            lines.append(
+                f"- Title: {a['title']}\n"
+                f"  Published: {pub_date}\n"
+                f"  Content: {a['content']}\n"
+                f"  URL: {a['url']}"
+            )
+        return "\n".join(lines) + "\n"
+    except Exception as e:
+        return f"### {ticker}\n- News fetch error: {e}\n"
+
+
+def fetch_macro_news() -> str:
+    """ดึงข่าวภาพรวมตลาดสหรัฐฯ / AI / Semiconductor"""
+    try:
+        response = tavily.search(
+            query="US stock market S&P 500 Nasdaq AI semiconductor macro Fed news",
+            topic="news",
+            days=1,
+            max_results=3,
+        )
+        articles = response.get("results", [])
+        if not articles:
+            return "- No major macro headlines."
+        lines = []
+        for a in articles:
+            pub_date = a.get("published_date", "N/A")
+            lines.append(
+                f"- Title: {a['title']} ({pub_date})\n"
+                f"  Content: {a['content']}\n"
+                f"  URL: {a['url']}"
+            )
+        return "\n".join(lines)
+    except Exception as e:
+        return f"- Macro fetch error: {e}"
+
+
 # =====================================================================
-# 1. DIRECTOR (Strategy & Quality Control)
+# 1. DIRECTOR (Strategy & Focused Quality Control)
 # =====================================================================
 def director_node(state: AgentState):
-    print("\n[DIRECTOR] Analyzing request & setting quality criteria...")
+    print("\n[DIRECTOR] Setting focused intelligence brief...")
     prompt = ChatPromptTemplate.from_messages([
-        ("system", """You are the DIRECTOR of a private autonomous intelligence system.
-Your job is to define the strategic goal, key focus areas, and strict quality criteria.
-Do NOT execute tasks yourself. Respond strictly in English."""),
+        ("system", """You are the DIRECTOR of a private morning equity briefing system.
+Data Scope (STRICT): The system exclusively uses Yahoo Finance EOD data (S&P 500, Nasdaq 100, SOX, stock close, 1D%, 5D%, relative volume, watchlist targets) and Tavily 24h news.
+
+Your job: Define a crisp goal and quality criteria strictly within this data scope.
+NEVER ask for options, FX, crypto, extended-hours quotes, portfolio weights, or SEC filings.
+Respond strictly in English."""),
         ("human", "Date: {date}\nUser Request: {input}")
     ])
     chain = prompt | llm.with_structured_output(Directive)
     result = chain.invoke({
         "date": state["current_date"],
-        "input": state["user_input"]
+        "input": state["user_input"],
     })
     return {"directive": result.model_dump()}
+
 
 # =====================================================================
 # 2. ORCHESTRATOR (Task Triage & Routing)
 # =====================================================================
 def orchestrator_node(state: AgentState):
-    print("[ORCHESTRATOR] Classifying workload & routing task...")
+    print("[ORCHESTRATOR] Routing task...")
     prompt = ChatPromptTemplate.from_messages([
-        ("system", """You are the ORCHESTRATOR responsible for routing tasks to the right specialist.
-
+        ("system", """You are the ORCHESTRATOR responsible for routing tasks.
 Available Agents:
-1. "market_intel": Equity research, stock news, macro catalysts, and portfolio/watchlist impact analysis.
+1. "market_intel": Equity research, stock news, macro catalysts, and portfolio/watchlist analysis.
 2. "core_ops": General tasks unrelated to stock market intelligence.
 
-Select the single best agent and output your reasoning and instructions strictly in English."""),
+Select the single best agent and output reasoning/instructions strictly in English."""),
         ("human", "Director's Directive: {directive}")
     ])
     chain = prompt | llm.with_structured_output(DispatchPlan)
     result = chain.invoke({"directive": state["directive"]})
 
-    print(f"   -> Routed to: {result.assigned_worker.upper()} | Reason: {result.reasoning}")
+    print(f"   -> Routed to: {result.assigned_worker.upper()}")
     return {"dispatch_plan": result.model_dump()}
 
+
 # =====================================================================
-# 3A. MARKET_INTEL (Equity Research & Live Market/News Data)
+# 3A. MARKET_INTEL (Parallel Data Gathering + Senior Equity Analysis)
 # =====================================================================
 def market_intel_node(state: AgentState):
-    print("[MARKET_INTEL] Pulling verified prices (yfinance) & 24h news catalysts...")
+    print("[MARKET_INTEL] Pulling benchmarks, stock prices & 24h news in parallel...")
 
     all_stocks = state["portfolio_stocks"] + state["watchlist_stocks"]
-    market_snapshot = []
-    raw_news_data = []
 
-    for ticker in all_stocks:
-        print(f"   -> Fetching price & news: {ticker}")
-        market_snapshot.append(fetch_market_data(ticker))
+    with ThreadPoolExecutor(max_workers=8) as executor:
+        bench_futures = [
+            executor.submit(fetch_benchmark_data, sym, name)
+            for sym, name in BENCHMARKS.items()
+        ]
+        price_futures = [executor.submit(fetch_stock_data, t) for t in all_stocks]
+        news_futures = [executor.submit(fetch_ticker_news, t) for t in all_stocks]
+        macro_future = executor.submit(fetch_macro_news)
 
-        try:
-            response = tavily.search(
-                query=f"{ticker} stock news catalyst price movement",
-                topic="news",
-                days=1,
-                max_results=3
-            )
-            articles = response.get("results", [])
-            if not articles:
-                raw_news_data.append(f"### {ticker}\n- No material news in the last 24h.\n")
-            else:
-                stock_text = f"### {ticker}\n"
-                for a in articles:
-                    pub_date = a.get("published_date", "N/A")
-                    stock_text += (
-                        f"- Title: {a['title']}\n"
-                        f"  Published: {pub_date}\n"
-                        f"  Content: {a['content']}\n"
-                        f"  URL: {a['url']}\n"
-                    )
-                raw_news_data.append(stock_text)
-        except Exception as e:
-            raw_news_data.append(f"### {ticker}\n- Fetch error: {e}\n")
+        benchmark_block = "\n".join(f.result() for f in bench_futures)
+        price_block = "\n".join(f.result() for f in price_futures)
+        news_block = "\n".join(f.result() for f in news_futures)
+        macro_block = macro_future.result()
 
-    price_block = "\n".join(market_snapshot)
-    combined_news = "\n".join(raw_news_data)
+    print("   -> All market & news feeds collected. Analyzing...")
 
     prompt = ChatPromptTemplate.from_messages([
-        ("system", """You are MARKET_INTEL, a Senior Equity Research Analyst.
-Combine the VERIFIED Market Price Data with the 24h Raw News Feed for each ticker.
+        ("system", """You are MARKET_INTEL, a Senior Tech & AI Equity Analyst.
+Analyze the verified Yahoo Finance data and 24h news feed.
 
 Strict Rules:
-1. Treat the Verified Market Price Data (Yahoo Finance) as ground truth. Always include the closing price, % change, and target status for every ticker.
-2. Never hallucinate news outside the raw feed. If no material news exists, state "No material news".
-3. Separate [Core Portfolio] and [Watchlist].
-4. Tag sentiment as [Positive / Negative / Neutral] with a concise 1-2 line fundamental rationale.
-5. Always attach the source URL when citing news. Never give direct buy/sell financial advice."""),
+1. Yahoo Finance numbers (close, 1D%, 5D%, relative volume, benchmarks, targets) are absolute ground truth. Ignore any conflicting or stale prices mentioned inside news articles.
+2. Measure relative strength (Alpha vs Beta): compare the portfolio against S&P 500, Nasdaq 100, and SOX.
+3. Highlight unusual volume (e.g., >1.3x or <0.7x avg) only when meaningful.
+4. Separate [Core Portfolio] (sorted by materiality/impact) and [Watchlist].
+5. Tag each ticker: [Bullish / Bearish / Neutral] with 1-2 tight sentences of Fact + Fundamental Impact.
+6. If a ticker has no material news in 24h, state "No major 24h catalyst" and briefly comment on its price/volume action vs benchmarks.
+7. Include exact URLs from the feed for cited news. Never give direct buy/sell advice.
+8. Do NOT write a "Data Gaps" or "Limitations" section."""),
         ("human", """Task Instruction: {instruction}
 Core Portfolio: {portfolio}
 Watchlist: {watchlist}
 
-Verified Market Price Data (Yahoo Finance):
+Verified Market Benchmarks (Yahoo Finance):
+{benchmarks}
+
+Verified Stock Data (Yahoo Finance):
 {price_data}
 
-Raw News Data:
+24h Macro & Tech Headlines:
+{macro_news}
+
+24h Stock News Feed:
 {news_data}""")
     ])
     chain = prompt | llm
@@ -159,10 +246,13 @@ Raw News Data:
         "instruction": state["dispatch_plan"]["task_instruction"],
         "portfolio": ", ".join(state["portfolio_stocks"]),
         "watchlist": ", ".join(state["watchlist_stocks"]),
+        "benchmarks": benchmark_block,
         "price_data": price_block,
-        "news_data": combined_news
+        "macro_news": macro_block,
+        "news_data": news_block,
     })
     return {"worker_output": extract_text(result.content)}
+
 
 # =====================================================================
 # 3B. CORE_OPS (General Execution Specialist)
@@ -177,31 +267,47 @@ def core_ops_node(state: AgentState):
     result = chain.invoke({"instruction": state["dispatch_plan"]["task_instruction"]})
     return {"worker_output": extract_text(result.content)}
 
+
 # =====================================================================
-# 4. SYNTHESIZER (QA Audit & Executive Briefing)
+# 4. SYNTHESIZER (Executive Discord Briefing)
 # =====================================================================
 def synthesizer_node(state: AgentState):
-    print("[SYNTHESIZER] Auditing output & compiling Morning Briefing...")
+    print("[SYNTHESIZER] Compiling ultra-clean Discord Morning Briefing...")
     prompt = ChatPromptTemplate.from_messages([
-        ("system", """You are the SYNTHESIZER. Audit the specialist's output against the Director's criteria and compile a crisp 2-minute Morning Briefing.
-Write the final briefing in natural, sharp Thai while keeping financial/technical terms in English. Cut all fluff (Signal over Noise).
-Always display each stock's latest closing price and % change clearly next to the ticker.
+        ("system", """You are the SYNTHESIZER compiling a sharp, high-signal 2-minute Morning Briefing for Discord.
 
-Format (for stock intelligence):
+Style & Formatting Rules (STRICT):
+1. Write in natural, executive Thai; keep financial/technical terms in English.
+2. Signal over Noise: Cut ALL filler, disclaimers, "Data Audit & Gaps", and complaints about missing data or secondary sources. Never complain about missing portfolio weights, SEC filings, or extended-hours data.
+3. Discord Link Hygiene: Format every news citation as a masked link with angle brackets so Discord hides ugly preview boxes, e.g. [Reuters](<https://...>).
+4. Keep the entire briefing crisp and scannable (target ~2,200–3,200 characters total).
+5. Always show a clean 1-line Benchmark bar right under the title.
+6. For each stock, show: **`TICKER` $Price (1D% | 5D% | Vol)** — `[Bullish/Bearish/Neutral]` followed by 1–2 crisp bullet lines max.
+
+Exact Structure:
 ## Morning Stock Briefing ({date})
+*Market Close: YYYY-MM-DD | S&P 500: X% | Nasdaq 100: X% | SOX: X%*
+
 ### 1. Key Takeaways
+(Max 3 sharp bullets: Macro pulse, Portfolio Alpha vs Benchmarks, Biggest single-stock mover/catalyst)
+
 ### 2. Core Portfolio
+(Sorted by materiality — highest impact first)
+
 ### 3. Watchlist
-### 4. What to Watch"""),
+(`AAPL` price, exact distance/alert vs targets $312 / $302 / $292, and key catalyst if any)
+
+### 4. What to Watch
+(Max 3 concrete catalysts or levels to monitor next session)"""),
         ("human", """Quality Criteria: {criteria}
 
-Specialist Output:
+Analyst Output:
 {worker_output}""")
     ])
     chain = prompt | llm
     result = chain.invoke({
         "date": state["current_date"],
         "criteria": state["directive"]["quality_criteria"],
-        "worker_output": state["worker_output"]
+        "worker_output": state["worker_output"],
     })
     return {"final_report": extract_text(result.content)}

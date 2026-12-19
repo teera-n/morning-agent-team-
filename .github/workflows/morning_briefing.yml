@@ -2,8 +2,9 @@ name: Morning Stock Briefing
 
 on:
   schedule:
-    - cron: "0 0 * * *"
+    - cron: "10 0 * * 2-6"
   workflow_dispatch:
+
 
 jobs:
   run-briefing:

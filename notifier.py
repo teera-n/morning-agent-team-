@@ -6,51 +6,58 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-def split_message(text: str, max_length: int = 1900) -> list[str]:
-    """หั่นข้อความตามบรรทัดไม่ให้เกินลิมิต 2,000 ตัวอักษรของ Discord"""
+
+def split_markdown_smart(text: str, limit: int = 1900) -> list[str]:
+    """แบ่งข้อความตามย่อหน้าและบรรทัด ไม่ให้ขาดกลางประโยคหรือพัง Markdown"""
+    paragraphs = text.split("\n\n")
     chunks = []
-    current_chunk = ""
+    current = ""
 
-    for line in text.split("\n"):
-        if len(line) > max_length:
-            if current_chunk:
-                chunks.append(current_chunk.strip())
-                current_chunk = ""
-            for i in range(0, len(line), max_length):
-                chunks.append(line[i:i + max_length])
-            continue
-
-        if len(current_chunk) + len(line) + 1 > max_length:
-            chunks.append(current_chunk.strip())
-            current_chunk = line + "\n"
+    for para in paragraphs:
+        candidate = f"{current}\n\n{para}" if current else para
+        if len(candidate) <= limit:
+            current = candidate
         else:
-            current_chunk += line + "\n"
-
-    if current_chunk.strip():
-        chunks.append(current_chunk.strip())
-
+            if current:
+                chunks.append(current)
+            if len(para) <= limit:
+                current = para
+            else:
+                # Fallback: แบ่งระดับบรรทัดถ้าย่อหน้าเดียวยาวเกิน limit
+                lines = para.split("\n")
+                current = ""
+                for line in lines:
+                    line_cand = f"{current}\n{line}" if current else line
+                    if len(line_cand) <= limit:
+                        current = line_cand
+                    else:
+                        if current:
+                            chunks.append(current)
+                        current = line[:limit]
+    if current:
+        chunks.append(current)
     return chunks
 
-def send_to_discord(message: str, username: str = "SYNTHESIZER"):
-    webhook_url = os.getenv("DISCORD_WEBHOOK_URL")
+
+def send_to_discord(report: str, username: str = "SYNTHESIZER"):
+    webhook_url = os.getenv("DISCORD_WEBHOOK_URL", "").strip()
     if not webhook_url:
-        print("[NOTIFIER] Skipped: DISCORD_WEBHOOK_URL not found in .env")
+        print("[NOTIFIER] Skipped: DISCORD_WEBHOOK_URL is not set.")
         return
 
-    print("[NOTIFIER] Dispatching briefing to Discord...")
-    chunks = split_message(message)
+    chunks = split_markdown_smart(report)
+    print(f"[NOTIFIER] Sending {len(chunks)} message(s) to Discord...")
 
-    for idx, chunk in enumerate(chunks, start=1):
+    for i, chunk in enumerate(chunks, start=1):
         payload = {
             "username": username,
             "content": chunk,
-            "flags": 4,  # ปิดการ์ดพรีวิวลิงก์รกๆ ให้เหลือแค่ลิงก์คลีนๆ
         }
-        response = requests.post(webhook_url, json=payload, timeout=15)
-        if response.status_code not in (200, 204):
-            print(f"[NOTIFIER] Failed on chunk {idx}/{len(chunks)}: {response.status_code} {response.text}")
-            return
-        if idx < len(chunks):
-            time.sleep(0.5)
-
-    print(f"[NOTIFIER] Dispatched successfully ({len(chunks)} message(s)).")
+        try:
+            res = requests.post(webhook_url, json=payload, timeout=15)
+            res.raise_for_status()
+            print(f"[NOTIFIER] Dispatched part {i}/{len(chunks)} successfully.")
+            if i < len(chunks):
+                time.sleep(0.5)
+        except requests.RequestException as e:
+            print(f"[NOTIFIER] Failed on part {i}/{len(chunks)}: {e}")
