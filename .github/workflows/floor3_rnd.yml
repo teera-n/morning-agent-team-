@@ -5,6 +5,10 @@ on:
     - cron: "0 1 * * 1,3,6" # 08:00 ICT Mon/Wed/Sat
   workflow_dispatch:
 
+concurrency:
+  group: floor3-rnd
+  cancel-in-progress: false
+
 permissions:
   contents: write
 
@@ -29,5 +33,8 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "github-actions[bot]@users.noreply.github.com"
           git add research-notes/ floor3_rnd/data/seen_items.json docs/status.json
-          git diff --cached --quiet || git commit -m "chore(3f): publish research notes and status"
-          git push
+          if ! git diff --cached --quiet; then
+            git commit -m "chore(3f): publish research notes and status"
+            git pull --rebase origin main
+            git push
+          fi
