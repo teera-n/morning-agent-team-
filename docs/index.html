@@ -2605,10 +2605,15 @@
       const mat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
       founderSprite = new THREE.Sprite(mat);
       founderSprite.name = "founder_ambient";
-      founderSprite.position.set(
-        ...(viewId === "campus" ? [-16.2, 1.35, 24.5] : [-15.6, 0.1, -6.2])
-      );
-      founderSprite.scale.set(...(viewId === "campus" ? [2.4, 3.0, 1] : [2.0, 2.5, 1]));
+      founderSprite.center.set(0.5, 0); // ยึดจุดอ้างอิงที่เท้าเหมือนเอเจนต์คนอื่น
+
+      if (viewId === "campus") {
+        founderSprite.position.set(-16.2, 0.25, 24.5);
+        founderSprite.scale.set(2.4, 3.0, 1);
+      } else {
+        founderSprite.position.set(-15.6, 0.08, -6.2);
+        founderSprite.scale.set(2.2, 2.75, 1);
+      }
       scene.add(founderSprite);
 
       textureLoader.load("./assets/sprites/founder.png", (tex) => {
@@ -2618,7 +2623,7 @@
         mat.needsUpdate = true;
         if (tex.image?.naturalHeight > 0) {
           founderAspect = tex.image.naturalWidth / tex.image.naturalHeight;
-          const h = viewId === "campus" ? 3.0 : 2.5;
+          const h = viewId === "campus" ? 3.0 : 2.75;
           founderSprite.scale.set(h * founderAspect, h, 1);
         }
         wakeRenderer(400);
