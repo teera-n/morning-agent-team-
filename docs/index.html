@@ -2599,7 +2599,7 @@
       return g;
     })());
 
-    function mountFounderOnly(viewId) {
+        function mountFounderOnly(viewId) {
       if (founderSprite) {
         scene.remove(founderSprite);
         founderSprite.material.map?.dispose();
@@ -2621,11 +2621,9 @@
       if (viewId === "campus") {
         founderSprite.position.set(-16.2, 0.25, 24.5);
         founderSprite.scale.set(2.4, 3.0, 1);
-        founderSprite.rotation.set(0, Math.PI / 2, 0);
       } else {
         founderSprite.position.set(-14.2, 0.08, -5.2);
         founderSprite.scale.set(2.2, 2.75, 1);
-        founderSprite.rotation.set(0, Math.PI / 2, 0);
       }
       scene.add(founderSprite);
 
@@ -3253,6 +3251,14 @@
         }
         ag.nameTagEl.classList.toggle("selected", idx === selectedIndex);
       });
+
+      if (founderSprite && founderSprite.parent) {
+        const dx = camera.position.x - founderSprite.position.x;
+        const dz = camera.position.z - founderSprite.position.z;
+        if (dx * dx + dz * dz > 1e-4) {
+          founderSprite.rotation.set(0, Math.atan2(dx, dz), 0);
+        }
+      }
     }
 
     /* ============================================================
