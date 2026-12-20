@@ -1,9 +1,9 @@
 {
   "system_name": "stock-briefing-agents",
   "version": "1.0.0",
-  "last_run": "2026-12-20T18:51:49.923174+00:00",
+  "last_run": "2026-12-20T18:55:31.766409+00:00",
   "overall_status": "operational",
-  "total_duration_sec": 4.22,
+  "total_duration_sec": 4.03,
   "dispatch_target": "#stock-news",
   "tickers": [
     "NVDA",
@@ -13,7 +13,7 @@
     "META",
     "AAPL"
   ],
-  "run_url": "https://github.com/teera-n/stock-briefing-agents/actions/runs/50665687720",
+  "run_url": "https://github.com/teera-n/stock-briefing-agents/actions/runs/50666071986",
   "agents": [
     {
       "step": "01",
@@ -85,8 +85,8 @@
       "sprite": "./assets/sprites/nova-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 4.09,
-      "summary": "Scanned 16 items -> 0 fresh candidates"
+      "duration_sec": 3.95,
+      "summary": "Scanned 31 items -> 0 fresh candidates"
     },
     {
       "step": "02",
@@ -141,6 +141,6 @@
     "3": "#ai-rnd-lab"
   },
   "floor_durations_sec": {
-    "3": 4.22
+    "3": 4.03
   }
 }
