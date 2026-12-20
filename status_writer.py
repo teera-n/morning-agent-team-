@@ -2,7 +2,7 @@
 import json
 import os
 import time
-from datetime import datetime, timezone, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Callable
 
@@ -109,6 +109,7 @@ class StatusTracker:
         summary_fn: Callable[[Any], str] | None = None,
     ) -> Callable[[Any], Any]:
         """Wrap a LangGraph node to automatically time and record its status."""
+
         def wrapped(state: Any) -> Any:
             t0 = time.perf_counter()
             try:
@@ -129,6 +130,7 @@ class StatusTracker:
                 self.has_error = True
                 self._mark(agent_id, "error", dur, f"Error: {type(exc).__name__}: {str(exc)[:140]}")
                 raise
+
         return wrapped
 
     def run_step(
@@ -159,9 +161,36 @@ class StatusTracker:
             self.agents[agent_id]["summary"] = summary
 
     def write(self) -> None:
-        """Write docs/status.json safely. Never raises."""
+        """Merge floor 1 status into docs/status.json safely. Never raises."""
         try:
             total_dur = round(time.perf_counter() - self.run_start, 2)
+            run_url = _build_run_url() or None
+
+            try:
+                from shared.status_writer import update_floor_status
+
+                merged = update_floor_status(
+                    floor_num=1,
+                    floor_agents=list(self.agents.values()),
+                    dispatch_target="#stock-news",
+                    run_url=run_url,
+                    status_path=STATUS_PATH,
+                    system_name=self.system_name,
+                    tickers=self.tickers,
+                    floor_duration_sec=total_dur,
+                )
+                merged["version"] = merged.get("version") or "1.0.0"
+                merged["last_run"] = datetime.now(TH_TZ).isoformat(timespec="seconds")
+                STATUS_PATH.write_text(
+                    json.dumps(merged, indent=2, ensure_ascii=False) + "\n",
+                    encoding="utf-8",
+                )
+                overall = merged.get("overall_status", "operational")
+                print(f"[STATUS] Merged floor 1 into {STATUS_PATH} ({overall} · {total_dur}s)")
+                return
+            except Exception as merge_exc:
+                print(f"[STATUS] Fallback to direct write ({merge_exc})")
+
             payload = {
                 "system_name": self.system_name,
                 "version": "1.0.0",
@@ -169,12 +198,17 @@ class StatusTracker:
                 "overall_status": "failed" if self.has_error else "operational",
                 "total_duration_sec": total_dur,
                 "dispatch_target": "#stock-news",
+                "floor_dispatch_targets": {"1": "#stock-news"},
+                "floor_durations_sec": {"1": total_dur},
                 "tickers": self.tickers,
-                "run_url": _build_run_url(),
+                "run_url": run_url or "",
                 "agents": list(self.agents.values()),
             }
             STATUS_PATH.parent.mkdir(parents=True, exist_ok=True)
-            STATUS_PATH.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+            STATUS_PATH.write_text(
+                json.dumps(payload, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
             print(f"[STATUS] Wrote {STATUS_PATH} ({payload['overall_status']} · {total_dur}s)")
         except Exception as exc:
             print(f"[STATUS] Warning: failed to write status.json: {exc}")
