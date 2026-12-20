@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/nowork.png" alt="NOWORK Logo" width="132" />
+  <img src="assets/nowork-readme.png" alt="NOWORK Logo" width="120" />
   <h1>NOWORK PARK</h1>
   <p><strong>Multi-Agent Stock Briefing System &amp; 3D Telemetry Campus</strong></p>
   <p>
@@ -8,15 +8,9 @@
     and visualizes every run on an interactive <strong>3D Agent Campus</strong> via GitHub Pages.
   </p>
   <p>
-    <a href="https://github.com/teera-n/stock-briefing-agents/actions/workflows/morning_briefing.yml">
-      <img src="https://github.com/teera-n/stock-briefing-agents/actions/workflows/morning_briefing.yml/badge.svg" alt="Morning Stock Briefing" />
-    </a>
-    <a href="https://teera-n.github.io/stock-briefing-agents/">
-      <img src="https://img.shields.io/badge/Live%203D%20Dashboard-NOWORK%20PARK-0071e3?style=flat" alt="Live 3D Dashboard" />
-    </a>
-    <a href="LICENSE">
-      <img src="https://img.shields.io/badge/License-MIT-green?style=flat" alt="License" />
-    </a>
+    <a href="https://github.com/teera-n/stock-briefing-agents/actions/workflows/morning_briefing.yml"><img src="https://github.com/teera-n/stock-briefing-agents/actions/workflows/morning_briefing.yml/badge.svg" alt="Morning Stock Briefing" /></a>
+    <a href="https://teera-n.github.io/stock-briefing-agents/"><img src="https://img.shields.io/badge/Live%203D%20Dashboard-NOWORK%20PARK-0071e3?style=flat" alt="Live 3D Dashboard" /></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat" alt="License" /></a>
   </p>
   <p>
     <a href="https://teera-n.github.io/stock-briefing-agents/"><strong>Live 3D Dashboard</strong></a>
@@ -104,7 +98,8 @@ stock-briefing-agents/
 ├── assets/
 │   ├── briefing-sample.png    # Sample Discord briefing screenshot
 │   ├── dashboard-hq.png       # NOWORK PARK 3D campus screenshot
-│   └── dashboard-1f.png       # 1F live replay & inspector screenshot
+│   ├── dashboard-1f.png       # 1F live replay & inspector screenshot
+│   └── nowork-readme.png      # Cropped logo for README header
 ├── docs/
 │   ├── assets/
 │   │   ├── nowork.png         # Company logo
