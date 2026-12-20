@@ -14,35 +14,61 @@ from agents import (
     synthesizer_node,
 )
 from notifier import send_to_discord
+from status_writer import StatusTracker
+
 
 def route_to_worker(state: AgentState):
     return state["dispatch_plan"]["assigned_worker"]
 
-workflow = StateGraph(AgentState)
 
-workflow.add_node("director", director_node)
-workflow.add_node("orchestrator", orchestrator_node)
-workflow.add_node("market_intel", market_intel_node)
-workflow.add_node("core_ops", core_ops_node)
-workflow.add_node("synthesizer", synthesizer_node)
+def build_app(tracker: StatusTracker):
+    workflow = StateGraph(AgentState)
 
-workflow.add_edge(START, "director")
-workflow.add_edge("director", "orchestrator")
+    workflow.add_node("director", tracker.wrap_node("carl", director_node))
+    workflow.add_node(
+        "orchestrator",
+        tracker.wrap_node(
+            "shirone",
+            orchestrator_node,
+            summary_fn=lambda res: f"Routed task to worker: {res.get('dispatch_plan', {}).get('assigned_worker', 'market_intel')}",
+        ),
+    )
+    workflow.add_node(
+        "market_intel",
+        tracker.wrap_node(
+            "angie",
+            market_intel_node,
+            summary_fn=lambda _: f"Fetched prices, benchmarks & 24h news for {len(PORTFOLIO_STOCKS) + len(WATCHLIST_STOCKS)} tickers",
+        ),
+    )
+    workflow.add_node("core_ops", tracker.wrap_node("angie", core_ops_node))
+    workflow.add_node(
+        "synthesizer",
+        tracker.wrap_node(
+            "karin",
+            synthesizer_node,
+            summary_fn=lambda res: f"Compiled & audited briefing ({len(res.get('final_report', '')):,} chars)",
+        ),
+    )
 
-workflow.add_conditional_edges(
-    "orchestrator",
-    route_to_worker,
-    {
-        "market_intel": "market_intel",
-        "core_ops": "core_ops",
-    }
-)
+    workflow.add_edge(START, "director")
+    workflow.add_edge("director", "orchestrator")
 
-workflow.add_edge("market_intel", "synthesizer")
-workflow.add_edge("core_ops", "synthesizer")
-workflow.add_edge("synthesizer", END)
+    workflow.add_conditional_edges(
+        "orchestrator",
+        route_to_worker,
+        {
+            "market_intel": "market_intel",
+            "core_ops": "core_ops",
+        },
+    )
 
-app = workflow.compile()
+    workflow.add_edge("market_intel", "synthesizer")
+    workflow.add_edge("core_ops", "synthesizer")
+    workflow.add_edge("synthesizer", END)
+
+    return workflow.compile()
+
 
 if __name__ == "__main__":
     th_tz = timezone(timedelta(hours=7))
@@ -57,6 +83,10 @@ if __name__ == "__main__":
     else:
         user_cmd = input("Command (press Enter for Morning Stock Briefing): ").strip() or default_cmd
 
+    all_tickers = PORTFOLIO_STOCKS + WATCHLIST_STOCKS
+    tracker = StatusTracker(tickers=all_tickers)
+    app = build_app(tracker)
+
     initial_state = {
         "current_date": today,
         "user_input": user_cmd,
@@ -64,10 +94,13 @@ if __name__ == "__main__":
         "watchlist_stocks": WATCHLIST_STOCKS,
     }
 
-    output = app.invoke(initial_state)
+    try:
+        output = app.invoke(initial_state)
 
-    print("\n" + "=" * 60)
-    print(output["final_report"])
-    print("=" * 60)
+        print("\n" + "=" * 60)
+        print(output["final_report"])
+        print("=" * 60)
 
-    send_to_discord(output["final_report"])
+        tracker.run_step("gewon", send_to_discord, output["final_report"])
+    finally:
+        tracker.write()

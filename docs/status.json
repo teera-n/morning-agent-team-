@@ -1,0 +1,66 @@
+{
+  "system_name": "stock-briefing-agents",
+  "version": "1.0.0",
+  "last_run": "2026-12-20T07:00:12+07:00",
+  "overall_status": "operational",
+  "total_duration_sec": 18.4,
+  "tickers": ["NVDA", "GOOG", "TSM", "AMZN", "META"],
+  "run_url": "https://github.com",
+  "agents": [
+    {
+      "step": "01",
+      "id": "carl",
+      "name": "Carl",
+      "role": "SCOUT",
+      "portrait": "./assets/portraits/carl.png",
+      "sprite": "./assets/sprites/carl-chibi.png",
+      "status": "done",
+      "duration_sec": 4.2,
+      "summary": "Fetched 5 core tickers & 24 latest market headlines"
+    },
+    {
+      "step": "02",
+      "id": "shirone",
+      "name": "Shirone",
+      "role": "QUANT",
+      "portrait": "./assets/portraits/shirone.png",
+      "sprite": "./assets/sprites/shirone-chibi.png",
+      "status": "done",
+      "duration_sec": 1.1,
+      "summary": "Computed % price changes, volume delta & technical metrics"
+    },
+    {
+      "step": "03",
+      "id": "angie",
+      "name": "Angie",
+      "role": "ANALYST",
+      "portrait": "./assets/portraits/angie.png",
+      "sprite": "./assets/sprites/angie-chibi.png",
+      "status": "done",
+      "duration_sec": 6.8,
+      "summary": "Synthesized daily executive briefing & key market catalysts"
+    },
+    {
+      "step": "04",
+      "id": "karin",
+      "name": "Karin",
+      "role": "AUDITOR",
+      "portrait": "./assets/portraits/karin.png",
+      "sprite": "./assets/sprites/karin-chibi.png",
+      "status": "done",
+      "duration_sec": 4.5,
+      "summary": "Cross-checked all figures — 0 hallucinations detected"
+    },
+    {
+      "step": "05",
+      "id": "gewon",
+      "name": "Gewon",
+      "role": "SECRETARY",
+      "portrait": "./assets/portraits/gewon.png",
+      "sprite": "./assets/sprites/gewon-chibi.png",
+      "status": "done",
+      "duration_sec": 1.8,
+      "summary": "Dispatched formatted briefing to #stock-news"
+    }
+  ]
+}

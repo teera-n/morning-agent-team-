@@ -1,0 +1,4159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Agent Park 3D // stock-briefing-agents</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <!-- Before deploying to GitHub Pages, vendor three.js into docs/vendor/ and switch paths below -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.164.1/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.164.1/examples/jsm/"
+      }
+    }
+  </script>
+
+  <style>
+    :root {
+      --bg: #f5f5f7;
+      --surface: #ffffff;
+      --surface-soft: #f2f4f7;
+      --glass: rgba(255, 255, 255, 0.88);
+      --border: rgba(0, 0, 0, 0.08);
+      --border-strong: rgba(0, 0, 0, 0.16);
+      --text: #1d1d1f;
+      --muted: #6e6e73;
+      --blue: #0071e3;
+      --done: #10b981;
+      --done-bg: rgba(16, 185, 129, 0.12);
+      --warn: #d97706;
+      --warn-bg: rgba(245, 158, 11, 0.14);
+      --error: #ef4444;
+      --error-bg: rgba(239, 68, 68, 0.12);
+      --oak: #b08052;
+      --inspector-w: 320px;
+      --bottom-dock-h: 120px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html, body {
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "SF Pro Display", sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .mono {
+      font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* ================= COMPACT TOP BAR ================= */
+    header {
+      height: 54px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 0 16px;
+      background: rgba(255, 255, 255, 0.92);
+      border-bottom: 1px solid var(--border);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      z-index: 40;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      flex: 1;
+    }
+
+    .brand-mark {
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      border: 1px solid var(--border-strong);
+      background: linear-gradient(145deg, #ffffff, #e8eaed);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--text);
+      flex-shrink: 0;
+      overflow: hidden;
+    }
+
+    .brand-mark img { width: 100%; height: 100%; object-fit: contain; padding: 3px; }
+
+    .brand-title {
+      font-size: 13.5px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      white-space: nowrap;
+      flex-shrink: 0;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      white-space: nowrap;
+      border: 1px solid transparent;
+      flex-shrink: 1;
+      min-width: 0;
+    }
+
+    .status-pill-text {
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      min-width: 0;
+    }
+
+    button.status-pill {
+      cursor: default;
+      background: transparent;
+    }
+
+    button.status-pill.clickable { cursor: pointer; }
+    button.status-pill.clickable:hover { filter: brightness(0.95); }
+
+    .status-pill.operational {
+      color: #047857;
+      background: var(--done-bg);
+      border-color: rgba(16, 185, 129, 0.25);
+    }
+
+    .status-pill.running {
+      color: #0369a1;
+      background: rgba(0, 113, 227, 0.12);
+      border-color: rgba(0, 113, 227, 0.25);
+    }
+
+    .status-pill.warning {
+      color: #b45309;
+      background: var(--warn-bg);
+      border-color: rgba(245, 158, 11, 0.3);
+    }
+
+    .status-pill.failed {
+      color: #b91c1c;
+      background: var(--error-bg);
+      border-color: rgba(239, 68, 68, 0.28);
+    }
+
+    .status-pill.neutral {
+      color: #52525b;
+      background: rgba(0, 0, 0, 0.06);
+      border-color: rgba(0, 0, 0, 0.1);
+    }
+
+    .pulse-dot {
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      background: currentColor;
+      animation: pulse 2s infinite;
+      flex-shrink: 0;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.4; transform: scale(0.85); }
+    }
+
+    .meta-text {
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .meta-text strong { color: var(--text); font-weight: 600; }
+
+    .header-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .btn {
+      appearance: none;
+      background: #ffffff;
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      transition: all 0.15s ease;
+      white-space: nowrap;
+    }
+
+    .btn:hover { background: #f2f4f7; border-color: rgba(0, 0, 0, 0.25); }
+    .btn.primary { background: var(--blue); border-color: var(--blue); color: #ffffff; }
+    .btn.primary:hover { background: #0077ed; }
+    .btn.active-toggle { background: #1d1d1f; border-color: #1d1d1f; color: #ffffff; }
+    .btn.disabled-link { opacity: 0.45; pointer-events: none; }
+
+    .warning-banner {
+      display: none;
+      padding: 7px 16px;
+      font-size: 11px;
+      background: #fef2f2;
+      border-bottom: 1px solid rgba(239, 68, 68, 0.25);
+      color: #b91c1c;
+      flex-shrink: 0;
+    }
+
+    .warning-banner.amber {
+      background: #fffbeb;
+      border-bottom-color: rgba(245, 158, 11, 0.3);
+      color: #b45309;
+    }
+
+    /* ================= TEXT FALLBACK DASHBOARD ================= */
+    #fallbackDashboard {
+      display: none;
+      flex: 1;
+      overflow-y: auto;
+      padding: 20px;
+      max-width: 960px;
+      width: 100%;
+      margin: 0 auto;
+    }
+
+    .fallback-card {
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      margin-bottom: 14px;
+    }
+
+    .fallback-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+      gap: 12px;
+      margin-top: 12px;
+    }
+
+    /* ================= FULL-VIEWPORT WORKSPACE ================= */
+    .workspace {
+      flex: 1;
+      min-height: 0;
+      display: flex;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .stage-wrap {
+      flex: 1;
+      min-width: 0;
+      height: 100%;
+      position: relative;
+      background: linear-gradient(180deg, #b8daf5 0%, #e7f2fa 100%);
+      overflow: hidden;
+      user-select: none;
+    }
+
+    #threeMount {
+      width: 100%;
+      height: 100%;
+      position: relative;
+    }
+
+    #threeMount canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+    }
+
+    #stageFade {
+      position: absolute;
+      inset: 0;
+      background: #e6f0f8;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 150ms ease;
+      z-index: 18;
+    }
+
+    #stageFade.active { opacity: 0.92; }
+
+    /* Crisp 2D Projected Labels Layer */
+    #labelsLayer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      overflow: hidden;
+      z-index: 6;
+    }
+
+    .agent-label-anchor {
+      position: absolute;
+      top: 0;
+      left: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      will-change: transform;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .speech-bubble {
+      background: rgba(255, 255, 255, 0.95);
+      color: #1d1d1f;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12);
+      padding: 3px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      display: none;
+    }
+
+    .speech-bubble.visible { display: block; }
+    .speech-bubble.error {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-color: rgba(239, 68, 68, 0.35);
+    }
+
+    .prog-track {
+      width: 58px;
+      height: 4px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.85);
+      overflow: hidden;
+      display: none;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+    }
+
+    .prog-track.visible { display: block; }
+    .prog-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--blue);
+      border-radius: 999px;
+    }
+
+    .name-tag {
+      pointer-events: auto;
+      cursor: pointer;
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(29, 29, 31, 0.86);
+      color: #ffffff;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 600;
+      white-space: nowrap;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.18);
+      transition: transform 0.12s ease, background 0.12s ease;
+    }
+
+    .name-tag:hover { transform: scale(1.06); background: #000000; }
+    .name-tag.selected { background: var(--blue); border-color: rgba(255, 255, 255, 0.45); }
+
+    /* ================= FLOATING OVERLAYS INSIDE 3D STAGE ================= */
+    .stage-top-bar {
+      position: absolute;
+      top: 12px;
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 12;
+    }
+
+    .glass-pill {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 999px;
+      background: var(--glass);
+      border: 1px solid rgba(255, 255, 255, 0.72);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.08);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      font-size: 11px;
+      color: var(--text);
+      max-width: 100%;
+      overflow-x: auto;
+    }
+
+    .ticker-chip {
+      font-size: 10.5px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: rgba(0, 0, 0, 0.055);
+      color: var(--text);
+      flex-shrink: 0;
+    }
+
+    .sim-state-val { color: var(--blue); font-weight: 700; }
+    .sim-state-val.ok { color: #059669; }
+    .sim-state-val.err { color: #dc2626; }
+
+    /* Left-Side Architectural Elevator Dock */
+    .elevator-dock {
+      position: absolute;
+      left: 14px;
+      top: 50%;
+      transform: translateY(-50%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 5px;
+      padding: 7px;
+      border-radius: 18px;
+      background: rgba(255, 255, 255, 0.9);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      z-index: 15;
+    }
+
+    .elev-label {
+      font-size: 9px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      color: var(--muted);
+      padding-top: 2px;
+    }
+
+    .elev-btn {
+      appearance: none;
+      width: 48px;
+      height: 38px;
+      border-radius: 11px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 1px;
+      position: relative;
+      transition: all 0.15s ease;
+    }
+
+    .elev-btn:hover:not(:disabled) {
+      background: #ffffff;
+      border-color: var(--blue);
+      color: var(--blue);
+      transform: translateY(-1px);
+    }
+
+    .elev-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+
+    .elev-btn.active {
+      background: #1d1d1f;
+      border-color: #1d1d1f;
+      color: #ffffff;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.2);
+    }
+
+    .elev-btn.hq-btn {
+      height: 40px;
+      background: rgba(0, 113, 227, 0.08);
+      border-color: rgba(0, 113, 227, 0.22);
+      color: var(--blue);
+    }
+
+    .elev-btn.hq-btn.active {
+      background: var(--blue);
+      border-color: var(--blue);
+      color: #ffffff;
+    }
+
+    .elev-sub { font-size: 8.5px; font-weight: 600; opacity: 0.78; }
+
+    .elev-live-dot {
+      position: absolute;
+      top: 4px;
+      right: 4px;
+      width: 6.5px;
+      height: 6.5px;
+      border-radius: 50%;
+      background: var(--done);
+      box-shadow: 0 0 6px var(--done);
+      display: none;
+    }
+
+    .elev-live-dot.visible { display: block; }
+    .elev-live-dot.err { background: var(--error); box-shadow: 0 0 6px var(--error); }
+
+    .elev-divider { width: 28px; height: 1px; background: var(--border); margin: 2px 0; }
+    .elev-step-row { display: flex; gap: 4px; }
+
+    .elev-arrow {
+      width: 22px;
+      height: 26px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: #ffffff;
+      color: var(--text);
+      font-size: 10px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.14s ease;
+    }
+
+    .elev-arrow:hover:not(:disabled) { border-color: var(--blue); color: var(--blue); }
+    .elev-arrow:disabled { opacity: 0.32; cursor: not-allowed; }
+
+    /* Non-overlapping Center Hover & Toast Pills */
+    .center-pill {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+      backdrop-filter: blur(10px);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+      z-index: 16;
+      white-space: nowrap;
+      max-width: calc(100% - 32px);
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .campus-hover-pill {
+      top: 56px;
+      background: rgba(29, 29, 31, 0.88);
+      color: #ffffff;
+    }
+    .campus-hover-pill.visible { opacity: 1; }
+
+    .toast-pill {
+      top: 94px;
+      background: rgba(255, 255, 255, 0.96);
+      color: #047857;
+      border: 1px solid rgba(16, 185, 129, 0.35);
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+    }
+    .toast-pill.visible { opacity: 1; }
+    .toast-pill.error { color: #b91c1c; border-color: rgba(239, 68, 68, 0.35); }
+
+    /* Bottom Floating Controls & Agent Dock */
+    .stage-bottom-bar {
+      position: absolute;
+      left: 14px;
+      right: 14px;
+      bottom: 12px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 10px;
+      pointer-events: none;
+      z-index: 14;
+    }
+
+    .cam-controls {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-wrap: wrap;
+    }
+
+    .cam-btn {
+      appearance: none;
+      background: var(--glass);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.75);
+      border-radius: 999px;
+      padding: 6px 12px;
+      font-size: 11px;
+      font-weight: 600;
+      cursor: pointer;
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      box-shadow: 0 4px 14px rgba(0, 0, 0, 0.09);
+      transition: all 0.15s ease;
+    }
+
+    .cam-btn:hover { background: #ffffff; transform: translateY(-1px); }
+    .cam-btn.active { background: #1d1d1f; color: #ffffff; border-color: #1d1d1f; }
+
+    .pipeline-dock {
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px;
+      border-radius: 16px;
+      background: rgba(255, 255, 255, 0.88);
+      border: 1px solid rgba(255, 255, 255, 0.8);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.1);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      overflow-x: auto;
+      max-width: 100%;
+    }
+
+    .pipe-node {
+      appearance: none;
+      background: rgba(255, 255, 255, 0.86);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 7px 10px;
+      cursor: pointer;
+      text-align: left;
+      transition: all 0.15s ease;
+      color: var(--text);
+      min-width: 100px;
+      flex-shrink: 0;
+    }
+
+    .pipe-node:hover { background: #ffffff; border-color: var(--border-strong); transform: translateY(-1px); }
+    .pipe-node.selected {
+      background: #ffffff;
+      border-color: var(--blue);
+      box-shadow: 0 0 0 2px rgba(0, 113, 227, 0.16);
+    }
+    .pipe-node.active-sim { border-color: var(--done); background: #f0fdf9; }
+    .pipe-node.has-error { border-color: rgba(239, 68, 68, 0.45); background: #fef2f2; }
+
+    .pipe-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--muted);
+      margin-bottom: 2px;
+      gap: 6px;
+    }
+
+    .pipe-name { font-size: 12.5px; font-weight: 700; color: var(--text); line-height: 1.15; }
+    .pipe-role { font-size: 10px; color: var(--muted); letter-spacing: 0.04em; }
+
+    .dot-sm { width: 7px; height: 7px; border-radius: 50%; display: inline-block; flex-shrink: 0; }
+    .dot-done { background: var(--done); }
+    .dot-running { background: var(--blue); }
+    .dot-error { background: var(--error); }
+    .dot-skipped { background: #a1a1aa; }
+
+    /* ================= RESIZABLE & COLLAPSIBLE RIGHT DRAWER ================= */
+    .drawer-backdrop {
+      display: none;
+      position: absolute;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.28);
+      backdrop-filter: blur(2px);
+      z-index: 19;
+    }
+
+    .resizer {
+      width: 6px;
+      cursor: col-resize;
+      touch-action: none;
+      background: transparent;
+      border-left: 1px solid var(--border);
+      position: relative;
+      flex-shrink: 0;
+      z-index: 25;
+      transition: background 0.15s ease;
+    }
+
+    .resizer:hover, .resizer.dragging {
+      background: rgba(0, 113, 227, 0.2);
+      border-left-color: var(--blue);
+    }
+
+    .resizer::after {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      transform: translate(-50%, -50%);
+      width: 2px;
+      height: 32px;
+      border-radius: 99px;
+      background: rgba(0, 0, 0, 0.18);
+    }
+
+    .inspector {
+      width: var(--inspector-w);
+      flex-shrink: 0;
+      height: 100%;
+      background: var(--surface);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      z-index: 22;
+    }
+
+    .workspace.drawer-collapsed .resizer,
+    .workspace.drawer-collapsed .inspector {
+      display: none;
+    }
+
+    .reopen-tab {
+      display: none;
+      position: absolute;
+      right: 12px;
+      top: 50%;
+      transform: translateY(-50%);
+      z-index: 22;
+      appearance: none;
+      background: rgba(255, 255, 255, 0.94);
+      color: var(--text);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 12px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      writing-mode: vertical-rl;
+      letter-spacing: 0.06em;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.12);
+      backdrop-filter: blur(12px);
+    }
+
+    .reopen-tab:hover { background: #ffffff; color: var(--blue); border-color: var(--blue); }
+    .workspace.drawer-collapsed .reopen-tab { display: inline-flex; align-items: center; gap: 6px; }
+
+    .inspector-header {
+      padding: 11px 14px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      flex-shrink: 0;
+      gap: 8px;
+    }
+
+    .follow-toggle {
+      appearance: none;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: 999px;
+      padding: 3px 9px;
+      font-size: 10px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .follow-toggle:hover { border-color: var(--blue); color: var(--blue); }
+    .follow-toggle.auto { background: rgba(0, 113, 227, 0.1); border-color: rgba(0, 113, 227, 0.3); color: var(--blue); }
+
+    .icon-close-btn {
+      appearance: none;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      color: var(--text);
+      width: 28px;
+      height: 28px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 13px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s ease;
+    }
+
+    .icon-close-btn:hover { background: #e5e7eb; }
+
+    .inspector-scroll { flex: 1; overflow-y: auto; min-height: 0; }
+    .hud-panel { display: none; }
+    .hud-panel.active { display: block; }
+
+    .drawer-footer {
+      flex-shrink: 0;
+      padding: 9px 14px;
+      border-top: 1px solid var(--border);
+      background: #fafafa;
+      font-size: 10.5px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .drawer-footer strong { color: var(--text); font-weight: 600; }
+
+    .hq-hero-card {
+      padding: 16px;
+      background: linear-gradient(180deg, #f8f9fb, #ffffff);
+      border-bottom: 1px solid var(--border);
+    }
+
+    .hq-logo-placeholder {
+      width: 48px;
+      height: 48px;
+      border-radius: 13px;
+      border: 1.5px dashed rgba(0, 0, 0, 0.18);
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 10px;
+      text-align: center;
+      line-height: 1.25;
+      overflow: hidden;
+    }
+
+    .hq-logo-placeholder img { width: 100%; height: 100%; object-fit: contain; padding: 5px; }
+
+    .hq-name { font-size: 19px; font-weight: 700; letter-spacing: -0.02em; margin-bottom: 2px; }
+    .hq-sub { font-size: 11px; color: var(--muted); letter-spacing: 0.04em; }
+
+    .directory-list { padding: 14px; display: flex; flex-direction: column; gap: 9px; }
+
+    .dir-floor-btn {
+      width: 100%;
+      text-align: left;
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 13px;
+      padding: 11px 12px;
+      color: var(--text);
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .dir-floor-btn:hover {
+      background: #ffffff;
+      border-color: var(--blue);
+      box-shadow: 0 4px 12px rgba(0, 113, 227, 0.1);
+    }
+
+    .dir-floor-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--oak);
+      margin-bottom: 3px;
+    }
+
+    .dir-floor-title { font-size: 13.5px; font-weight: 700; margin-bottom: 2px; }
+    .dir-floor-desc { font-size: 11.5px; color: var(--muted); line-height: 1.4; }
+
+    .portrait-wrap { padding: 12px 14px 0; }
+
+    .portrait-box {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      border-radius: 14px;
+      background: #11151d;
+      position: relative;
+      overflow: hidden;
+      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.12);
+    }
+
+    .portrait-box img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center;
+      display: block;
+    }
+
+    .portrait-vignette {
+      position: absolute;
+      inset: auto 0 0 0;
+      height: 38%;
+      background: linear-gradient(to top, rgba(12, 16, 23, 0.92), rgba(12, 16, 23, 0));
+      pointer-events: none;
+    }
+
+    .portrait-caption {
+      position: absolute;
+      left: 13px;
+      right: 13px;
+      bottom: 11px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .agent-step-role { font-size: 10.5px; color: rgba(255, 255, 255, 0.78); letter-spacing: 0.08em; margin-bottom: 2px; }
+    .agent-title { font-size: 20px; font-weight: 700; color: #ffffff; line-height: 1.1; }
+
+    .inspector-body { padding: 13px 14px 16px; display: flex; flex-direction: column; gap: 10px; }
+
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+
+    .stat-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 9px 11px;
+    }
+
+    .stat-label {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--muted);
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      margin-bottom: 3px;
+    }
+
+    .stat-value { font-size: 13.5px; font-weight: 700; color: var(--text); }
+
+    .summary-box {
+      background: var(--surface-soft);
+      border: 1px solid var(--border);
+      border-radius: 11px;
+      padding: 11px;
+    }
+
+    .summary-text { font-size: 12.5px; line-height: 1.5; color: #3a3a3c; margin-top: 4px; }
+    .hint-text { font-size: 11px; color: var(--muted); text-align: center; }
+
+    /* ================= MOBILE RESPONSIVE ================= */
+    @media (max-width: 860px) {
+      header { padding: 0 10px; height: 52px; }
+      .meta-text { display: none; }
+      .resizer { display: none; }
+
+      .workspace:not(.drawer-collapsed) .drawer-backdrop { display: block; }
+      .inspector {
+        position: absolute;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        top: auto;
+        width: 100% !important;
+        height: min(64vh, 520px);
+        border-radius: 20px 20px 0 0;
+        border-top: 1px solid var(--border-strong);
+        box-shadow: 0 -12px 40px rgba(0, 0, 0, 0.22);
+      }
+
+      /* Dynamically tracks actual bottom-dock height so it never collides */
+      .reopen-tab {
+        top: auto;
+        bottom: calc(var(--bottom-dock-h, 120px) + 18px);
+        right: 10px;
+        transform: none;
+        writing-mode: horizontal-tb;
+        padding: 9px 13px;
+        border-radius: 999px;
+      }
+
+      .stage-top-bar { top: 10px; left: 10px; right: 10px; }
+      #tickersWrap { display: none; }
+
+      .elevator-dock {
+        top: 52px;
+        left: 10px;
+        transform: none;
+        flex-direction: row;
+        padding: 5px 6px;
+        border-radius: 14px;
+        gap: 4px;
+      }
+      .elev-label, .elev-divider, .elev-sub { display: none; }
+      .elev-btn { width: 40px; height: 36px; font-size: 11px; }
+      .elev-btn.hq-btn { height: 36px; width: 42px; order: 1; }
+      .elev-btn[data-view="floor-1"] { order: 2; }
+      .elev-btn[data-view="floor-2"] { order: 3; }
+      .elev-btn[data-view="floor-3"] { order: 4; }
+      .elev-step-row { order: 5; }
+      .elev-arrow { width: 32px; height: 36px; font-size: 11px; }
+
+      .stage-bottom-bar {
+        left: 10px;
+        right: 10px;
+        bottom: 10px;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 6px;
+      }
+      .cam-controls { justify-content: flex-start; }
+      .cam-btn { padding: 7px 12px; font-size: 11px; min-height: 34px; }
+      .pipe-node { min-width: 90px; padding: 6px 9px; }
+      .campus-hover-pill { top: 102px; }
+      .toast-pill { top: 102px; }
+    }
+
+    @media (max-width: 640px) {
+      .brand-title { display: none; }
+      .btn-label { display: none; }
+      .btn { min-width: 36px; height: 36px; padding: 0 10px; }
+      .status-pill { max-width: 148px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <div class="brand-mark mono" id="headerLogoMark">HQ</div>
+      <div class="brand-title" id="sysName">NOWORK PARK</div>
+      <button type="button" class="status-pill neutral mono" id="overallBadge" title="System Health Status" tabindex="-1">
+        <span class="pulse-dot"></span>
+        <span class="status-pill-text" id="overallText">LOADING</span>
+      </button>
+      <div class="meta-text mono" id="lastRunMeta">Last run: <strong>--</strong></div>
+    </div>
+
+    <div class="header-actions">
+      <button class="btn primary mono" id="replayBtn" title="Replay Latest Run">▶<span class="btn-label"> REPLAY</span></button>
+      <button class="btn mono" id="speedBtn" title="Toggle Replay Speed">1x</button>
+      <a class="btn mono disabled-link" id="logsLink" href="#" target="_blank" rel="noopener noreferrer" title="View GitHub Actions Logs"><span class="btn-label">LOGS </span>↗</a>
+      <button class="btn active-toggle mono" id="toggleDrawerBtn" title="Show/Hide Inspector Panel">◧<span class="btn-label"> PANEL</span></button>
+    </div>
+  </header>
+
+  <div class="warning-banner mono" id="warningBanner"></div>
+
+  <!-- Text-Only Fallback Dashboard -->
+  <section id="fallbackDashboard"></section>
+
+  <div class="workspace" id="workspace">
+    <!-- Full-Height Interactive 3D Viewport -->
+    <div class="stage-wrap" id="stageWrap">
+      <div id="threeMount"></div>
+      <div id="labelsLayer"></div>
+      <div id="stageFade"></div>
+
+      <!-- Top Floating Info Bar -->
+      <div class="stage-top-bar">
+        <div class="glass-pill mono" id="tickersWrap"></div>
+        <div class="glass-pill mono" id="simStateLabel"></div>
+      </div>
+
+      <!-- Architectural Elevator Dock -->
+      <nav class="elevator-dock mono" aria-label="Floor Elevator">
+        <button class="elev-btn hq-btn active" data-view="campus" title="Go Outside to Apple Park HQ">
+          <span>HQ</span>
+          <span class="elev-sub">OUT</span>
+        </button>
+
+        <div class="elev-divider"></div>
+        <span class="elev-label">FLOOR</span>
+
+        <button class="elev-btn" data-view="floor-3" title="Floor 03: R&D & AI Lab">
+          <span class="elev-live-dot" id="elevDot3"></span>
+          <span>3F</span>
+          <span class="elev-sub">R&amp;D</span>
+        </button>
+        <button class="elev-btn" data-view="floor-2" title="Floor 02: Quant & Portfolio Lab">
+          <span class="elev-live-dot" id="elevDot2"></span>
+          <span>2F</span>
+          <span class="elev-sub">QNT</span>
+        </button>
+        <button class="elev-btn" data-view="floor-1" title="Floor 01: Market Briefing">
+          <span class="elev-live-dot" id="elevDot1"></span>
+          <span>1F</span>
+          <span class="elev-sub">MKT</span>
+        </button>
+
+        <div class="elev-divider"></div>
+        <div class="elev-step-row">
+          <button class="elev-arrow" id="floorUpBtn" title="Next Floor Up (1 → 2 → 3)">▲</button>
+          <button class="elev-arrow" id="floorDownBtn" title="Previous Floor Down (3 → 2 → 1 → HQ)">▼</button>
+        </div>
+      </nav>
+
+      <!-- Non-overlapping Status Pills -->
+      <div class="center-pill campus-hover-pill mono" id="campusHoverPill"></div>
+      <div class="center-pill toast-pill mono" id="toastPill"></div>
+
+      <!-- Bottom Floating Controls & Agent Dock -->
+      <div class="stage-bottom-bar" id="stageBottomBar">
+        <div class="cam-controls">
+          <button class="cam-btn active" id="autoSpinBtn">↻ Orbit</button>
+          <button class="cam-btn" id="resetCamBtn">Reset View</button>
+          <button class="cam-btn" id="topCamBtn">Top View</button>
+        </div>
+        <div class="pipeline-dock" id="pipelineStrip"></div>
+      </div>
+
+      <!-- Re-open Inspector Button -->
+      <button class="reopen-tab mono" id="reopenDrawerBtn">INSPECTOR</button>
+    </div>
+
+    <!-- Mobile Bottom-Sheet Backdrop -->
+    <div class="drawer-backdrop" id="drawerBackdrop"></div>
+
+    <!-- Draggable Resize Handle -->
+    <div class="resizer" id="drawerResizer" title="Drag to resize panel"></div>
+
+    <!-- Right Collapsible & Resizable Inspector Drawer -->
+    <aside class="inspector" id="inspectorDrawer">
+      <div class="inspector-header mono">
+        <span id="hudHeaderTitle">CAMPUS DIRECTORY</span>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <button type="button" class="follow-toggle mono" id="followToggleBtn" style="display:none;" title="Toggle Auto-Follow during Replay">🔒 LOCKED</button>
+          <span id="inspectorMetaBadge">3D HQ</span>
+          <button type="button" class="icon-close-btn" id="collapseDrawerBtn" title="Hide Panel">⟩</button>
+        </div>
+      </div>
+
+      <div class="inspector-scroll">
+        <!-- Panel 1: Campus Directory -->
+        <div class="hud-panel active" id="panelCampus">
+          <div class="hq-hero-card">
+            <div class="hq-logo-placeholder mono" id="sidebarLogoSlot">LOGO<br/>SLOT</div>
+            <div class="hq-name" id="hqDisplayName">NOWORK PARK</div>
+            <div class="hq-sub mono" id="hqDisplaySub">AUTONOMOUS AGENT CAMPUS</div>
+          </div>
+          <div class="directory-list">
+            <div class="stats-grid">
+              <div class="stat-box">
+                <div class="stat-label mono">ACTIVE FLOORS</div>
+                <div class="stat-value mono" id="dirActiveFloors">0 / 3</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label mono">ONLINE AGENTS</div>
+                <div class="stat-value mono" id="dirOnlineAgents" style="color: #059669">0 UNITS</div>
+              </div>
+            </div>
+            <div id="directoryFloorList" style="display:flex; flex-direction:column; gap:9px;"></div>
+            <div class="hint-text mono">Drag edge to resize · Click ⟩ to hide panel.</div>
+          </div>
+        </div>
+
+        <!-- Panel 2: Agent Portrait Inspector -->
+        <div class="hud-panel" id="panelAgent">
+          <div class="portrait-wrap">
+            <div class="portrait-box">
+              <img id="inspPortrait" alt="Agent Portrait" />
+              <div class="portrait-vignette"></div>
+              <div class="portrait-caption">
+                <div>
+                  <div class="agent-step-role mono" id="inspRole">01 // UNIT</div>
+                  <div class="agent-title" id="inspName">Agent</div>
+                </div>
+                <div class="status-pill neutral mono" id="inspStatusPill">
+                  <span class="dot-sm dot-done" id="inspStatusDot"></span>
+                  <span class="status-pill-text" id="inspStatusText">--</span>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="inspector-body">
+            <div class="stats-grid">
+              <div class="stat-box">
+                <div class="stat-label mono">DURATION</div>
+                <div class="stat-value mono" id="inspDuration">--</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label mono">FLOOR STEP</div>
+                <div class="stat-value mono" id="inspStep">--</div>
+              </div>
+            </div>
+            <div class="summary-box">
+              <div class="stat-label mono">LATEST LOG SUMMARY</div>
+              <div class="summary-text" id="inspSummary">Loading agent telemetry...</div>
+            </div>
+            <button class="btn" style="width:100%; justify-content:center;" data-jump="campus">
+              ← Go Outside to Apple Park HQ
+            </button>
+          </div>
+        </div>
+
+        <!-- Panel 3: Expansion Floor Info -->
+        <div class="hud-panel" id="panelExpansion">
+          <div class="hq-hero-card">
+            <div class="status-pill mono" style="margin-bottom: 8px; color: #926236; background: rgba(176,128,82,0.14);">
+              EXPANSION READY
+            </div>
+            <div class="hq-name" id="expFloorName">Floor 02</div>
+            <div class="hq-sub mono" id="expFloorSub">QUANT &amp; PORTFOLIO WING</div>
+          </div>
+          <div class="inspector-body">
+            <div class="stats-grid">
+              <div class="stat-box">
+                <div class="stat-label mono">WORKSTATIONS</div>
+                <div class="stat-value mono" id="expWorkstations">5 READY</div>
+              </div>
+              <div class="stat-box">
+                <div class="stat-label mono">OCCUPIED</div>
+                <div class="stat-value mono" id="expOccupied">0 UNITS</div>
+              </div>
+            </div>
+            <div class="summary-box">
+              <div class="stat-label mono">HOW TO DEPLOY AGENTS HERE</div>
+              <div class="summary-text">
+                Add agents with <span class="mono" style="color:var(--blue)">"floor": 2</span> or <span class="mono" style="color:var(--blue)">3</span> in <span class="mono">status.json</span> (up to 5 per floor) to populate this wing automatically.
+              </div>
+            </div>
+            <button class="btn primary" style="width:100%; justify-content:center;" data-jump="floor-1">
+              Go to Floor 01 →
+            </button>
+            <button class="btn" style="width:100%; justify-content:center;" data-jump="campus">
+              ← Go Outside to Apple Park HQ
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Persistent Telemetry Footer -->
+      <div class="drawer-footer mono" id="drawerFooterMeta">
+        <span>Last run: <strong>--</strong></span>
+        <strong>--</strong>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Non-module Safety Net: instant importmap error detection + race-free slow-network recovery -->
+  <script>
+    window.__AGENT_PARK_BOOTED__ = false;
+    window.__AGENT_PARK_FALLBACK_ACTIVE__ = false;
+
+    function onEarlyModuleError(e) {
+      if (window.__AGENT_PARK_BOOTED__) return;
+      var msg = String((e && e.message) || "");
+      if (/importmap|module specifier|bare specifier|three|OrbitControls/i.test(msg)) {
+        window.__AGENT_PARK_SHOW_FALLBACK__("Browser does not support 3D module / CDN blocked");
+      }
+    }
+    window.addEventListener("error", onEarlyModuleError);
+
+    window.__AGENT_PARK_RESTORE__ = function () {
+      clearTimeout(window.__AGENT_PARK_FALLBACK_TIMER__);
+      window.removeEventListener("error", onEarlyModuleError);
+      window.__AGENT_PARK_FALLBACK_ACTIVE__ = false;
+      var ws = document.getElementById("workspace");
+      var fb = document.getElementById("fallbackDashboard");
+      var warn = document.getElementById("warningBanner");
+      if (ws) ws.style.display = "";
+      if (fb) fb.style.display = "none";
+      if (warn) {
+        warn.style.display = "none";
+        warn.textContent = "";
+      }
+    };
+
+    window.__AGENT_PARK_SHOW_FALLBACK__ = function (reason) {
+      if (window.__AGENT_PARK_BOOTED__ || window.__AGENT_PARK_FALLBACK_ACTIVE__) return;
+      window.__AGENT_PARK_FALLBACK_ACTIVE__ = true;
+      var ws = document.getElementById("workspace");
+      var fb = document.getElementById("fallbackDashboard");
+      var warn = document.getElementById("warningBanner");
+      var badge = document.getElementById("overallBadge");
+      var badgeTxt = document.getElementById("overallText");
+      if (ws) ws.style.display = "none";
+      if (fb) fb.style.display = "block";
+      if (warn) {
+        warn.style.display = "block";
+        warn.className = "warning-banner amber mono";
+        warn.textContent = "3D VIEW UNAVAILABLE (" + (reason || "WebGL or 3D module failed to load") + ") — Showing text telemetry fallback.";
+      }
+
+      fetch("./status.json?t=" + Date.now())
+        .then(function (r) { return r.ok ? r.json() : Promise.reject(); })
+        .then(function (data) {
+          // Guard against race if 3D module restored while this fetch was in-flight
+          if (window.__AGENT_PARK_BOOTED__ || !window.__AGENT_PARK_FALLBACK_ACTIVE__) return;
+
+          var agents = Array.isArray(data.agents) ? data.agents : [];
+          var errAg = null;
+          for (var i = 0; i < agents.length; i++) {
+            if (agents[i] && agents[i].status === "error") { errAg = agents[i]; break; }
+          }
+          var rawSt = String(data.overall_status || "unknown").toLowerCase();
+          var parsedDate = new Date(data.last_run);
+          var hasValidDate = Boolean(data.last_run) && !isNaN(parsedDate.getTime());
+          var ageHours = hasValidDate ? (Date.now() - parsedDate.getTime()) / 3600000 : NaN;
+
+          var pillCls = "neutral";
+          var pillLabel = rawSt.toUpperCase();
+          if (rawSt === "failed" || errAg) {
+            pillCls = "failed";
+            pillLabel = errAg ? ("FAILED · " + String(errAg.name || "AGENT").toUpperCase()) : "FAILED";
+          } else if (rawSt === "running") {
+            pillCls = "running";
+            pillLabel = "RUNNING";
+          } else if (rawSt === "degraded") {
+            pillCls = "warning";
+            pillLabel = "DEGRADED";
+          } else if (!hasValidDate) {
+            pillCls = "warning";
+            pillLabel = "UNKNOWN TIME";
+          } else if (ageHours > 26) {
+            pillCls = "warning";
+            pillLabel = "STALE (" + Math.floor(ageHours) + "H)";
+          } else if (rawSt === "operational") {
+            pillCls = "operational";
+            pillLabel = "OPERATIONAL";
+          }
+
+          if (badge && badgeTxt) {
+            badge.className = "status-pill mono " + pillCls;
+            badgeTxt.textContent = pillLabel;
+          }
+
+          fb.textContent = "";
+          var topCard = document.createElement("div");
+          topCard.className = "fallback-card";
+          var h2 = document.createElement("h2");
+          h2.textContent = (data.system_name || "Agent Pipeline") + " — " + pillLabel;
+          var p = document.createElement("p");
+          p.className = "mono";
+          p.style.fontSize = "12px";
+          p.style.color = "#6e6e73";
+          p.style.marginTop = "6px";
+          p.textContent = "Last run: " + (hasValidDate ? data.last_run : "unknown") + " · Tickers: " + ((data.tickers || []).join(", ") || "--");
+          topCard.append(h2, p);
+          fb.appendChild(topCard);
+
+          var grid = document.createElement("div");
+          grid.className = "fallback-grid";
+          agents.forEach(function (ag, idx) {
+            var c = document.createElement("div");
+            c.className = "fallback-card";
+            var t = document.createElement("div");
+            t.style.fontWeight = "700";
+            t.textContent = (ag.step || String(idx + 1).padStart(2, "0")) + " · " + (ag.name || "Agent") + " (" + (ag.role || "UNIT") + ")";
+            var s = document.createElement("div");
+            s.className = "mono";
+            s.style.fontSize = "11px";
+            s.style.margin = "6px 0";
+            s.textContent = "Status: " + String(ag.status || "unknown").toUpperCase() + " · " + (typeof ag.duration_sec === "number" ? ag.duration_sec + "s" : "--");
+            var sum = document.createElement("div");
+            sum.style.fontSize = "12.5px";
+            sum.style.color = "#3a3a3c";
+            sum.textContent = ag.summary || "No summary.";
+            c.append(t, s, sum);
+            grid.appendChild(c);
+          });
+          fb.appendChild(grid);
+        })
+        .catch(function () {
+          if (window.__AGENT_PARK_BOOTED__ || !window.__AGENT_PARK_FALLBACK_ACTIVE__) return;
+          if (badge && badgeTxt) {
+            badge.className = "status-pill failed mono";
+            badgeTxt.textContent = "OFFLINE";
+          }
+          if (fb) {
+            fb.textContent = "Could not load 3D engine or ./status.json. Start a local server: python3 -m http.server 8000 --directory docs";
+          }
+        });
+    };
+
+    window.__AGENT_PARK_FALLBACK_TIMER__ = setTimeout(function () {
+      if (!window.__AGENT_PARK_BOOTED__) {
+        window.__AGENT_PARK_SHOW_FALLBACK__("3D engine slow to load / CDN unreachable");
+      }
+    }, 12000);
+  </script>
+
+  <script type="module">
+    import * as THREE from "three";
+    import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+
+    /* ============================================================
+       COMPANY BRANDING & FLOOR METADATA CONFIG
+       ============================================================ */
+    const COMPANY_CONFIG = {
+      name: "NOWORK PARK",
+      subtitle: "AUTONOMOUS AGENT CAMPUS",
+      logoUrl: "" // คิดโลโก้เสร็จแล้วเซฟเป็น docs/assets/logo.png แล้วใส่ "./assets/logo.png"
+    };
+
+    const FLOOR_META = {
+      1: { id: "floor-1", short: "FL 01", title: "Market Briefing Wing", sign: "FL 01 · MARKET BRIEFING", emptyDesc: "Daily market intelligence & briefing dispatch." },
+      2: { id: "floor-2", short: "FL 02", title: "Quant & Portfolio Wing", sign: "FL 02 · QUANT & PORTFOLIO", emptyDesc: "Sunlit oak workstations ready for portfolio agents." },
+      3: { id: "floor-3", short: "FL 03", title: "AI Research & Systems", sign: "FL 03 · R&D & AI LAB", emptyDesc: "Top-floor glass ring reserved for next-gen workflows." }
+    };
+
+    const FLOOR_ORDER = ["floor-1", "floor-2", "floor-3"];
+    const MAX_SLOTS_PER_FLOOR = 5;
+    const STALE_THRESHOLD_HOURS = 26;
+    const REFRESH_INTERVAL_MS = 120_000;
+    const HEALTH_TICK_MS = 60_000;
+    const AUTO_SPIN_TIMEOUT_SEC = 25; // Auto-stop Campus spin after 25s to keep GPU/battery cool
+    const REF_ASPECT = 1.35;          // Fits desktop (open/closed drawer) cleanly without false refits
+
+    const FALLBACK_DATA = {
+      system_name: "stock-briefing-agents",
+      last_run: new Date().toISOString(),
+      overall_status: "operational",
+      total_duration_sec: 18.4,
+      dispatch_target: "#stock-news",
+      tickers: ["NVDA", "GOOG", "TSM", "AMZN", "META"],
+      run_url: "https://github.com",
+      agents: [
+        { step: "01", floor: 1, id: "carl", name: "Carl", role: "SCOUT", portrait: "./assets/portraits/carl.png", sprite: "./assets/sprites/carl-chibi.png", status: "done", duration_sec: 4.2, summary: "Fetched 5 core tickers & 24 latest market headlines" },
+        { step: "02", floor: 1, id: "shirone", name: "Shirone", role: "QUANT", portrait: "./assets/portraits/shirone.png", sprite: "./assets/sprites/shirone-chibi.png", status: "done", duration_sec: 1.1, summary: "Computed % price changes, volume delta & technical metrics" },
+        { step: "03", floor: 1, id: "angie", name: "Angie", role: "ANALYST", portrait: "./assets/portraits/angie.png", sprite: "./assets/sprites/angie-chibi.png", status: "done", duration_sec: 6.8, summary: "Synthesized daily executive briefing & key market catalysts" },
+        { step: "04", floor: 1, id: "karin", name: "Karin", role: "AUDITOR", portrait: "./assets/portraits/karin.png", sprite: "./assets/sprites/karin-chibi.png", status: "done", duration_sec: 4.5, summary: "Cross-checked all figures — 0 hallucinations detected" },
+        { step: "05", floor: 1, id: "gewon", name: "Gewon", role: "SECRETARY", portrait: "./assets/portraits/gewon.png", sprite: "./assets/sprites/gewon-chibi.png", status: "done", duration_sec: 1.8, summary: "Dispatched formatted briefing to #stock-news" }
+      ]
+    };
+
+    const BASE_SLOTS_3D = [
+      { x: -10.5, z: -4.8, row: 1, accent: 0x0071e3, hex: "#0071e3", defaultWork: "Scanning market feeds..." },
+      { x:   0.0, z: -4.8, row: 1, accent: 0x5856d6, hex: "#5856d6", defaultWork: "Computing quant metrics..." },
+      { x:  10.5, z: -4.8, row: 1, accent: 0x1d1d1f, hex: "#334155", defaultWork: "Synthesizing briefing..." },
+      { x:  -4.2, z:  5.4, row: 2, accent: 0xe11d48, hex: "#e11d48", defaultWork: "Auditing figures..." },
+      { x:   4.8, z:  5.4, row: 2, accent: 0x10b981, hex: "#10b981", defaultWork: "Preparing dispatch..." }
+    ];
+    const CORRIDOR_Z = 0.5;
+    const LOWER_AISLE_X = 0.3;
+    const UPLINK_POS = { x: 12.6, z: 5.4, standX: 9.8, standZ: 5.4 };
+
+    /* ============================================================
+       SECURITY, NORMALIZATION & UNICODE-SAFE HELPERS
+       ============================================================ */
+    const failedPortraitUrls = new Set();
+
+    function isMobileViewport() {
+      return window.innerWidth <= 860;
+    }
+
+    function sanitizeRunUrl(rawUrl) {
+      if (typeof rawUrl !== "string" || !rawUrl.trim()) return null;
+      try {
+        const parsed = new URL(rawUrl, window.location.origin);
+        if (parsed.protocol === "https:") return parsed.href;
+        if (parsed.protocol === "http:" && (parsed.hostname === "localhost" || parsed.hostname === "127.0.0.1")) {
+          return parsed.href;
+        }
+      } catch {
+        return null;
+      }
+      return null;
+    }
+
+    function normalizeAgent(raw, idx) {
+      const validStatuses = ["done", "running", "error", "skipped"];
+      const st = validStatuses.includes(raw?.status) ? raw.status : "done";
+      const dur = typeof raw?.duration_sec === "number" && Number.isFinite(raw.duration_sec) ? raw.duration_sec : null;
+      return {
+        id: String(raw?.id || `agent-${idx + 1}`),
+        step: raw?.step != null && String(raw.step).trim() !== "" ? String(raw.step) : String(idx + 1).padStart(2, "0"),
+        requestedFloor: [1, 2, 3].includes(Number(raw?.floor)) ? Number(raw.floor) : 1,
+        name: String(raw?.name || `Agent ${idx + 1}`),
+        role: String(raw?.role || "UNIT"),
+        portrait: typeof raw?.portrait === "string" ? raw.portrait : "",
+        sprite: typeof raw?.sprite === "string" ? raw.sprite : "",
+        status: st,
+        duration_sec: dur,
+        summary: String(raw?.summary || "No telemetry summary available."),
+        dispatch_target: typeof raw?.dispatch_target === "string" ? raw.dispatch_target : ""
+      };
+    }
+
+    function formatDuration(dur) {
+      return typeof dur === "number" && Number.isFinite(dur) ? `${dur}s` : "--";
+    }
+
+    function getDispatchTarget(floorNum) {
+      const floorAgents = getAgentsOnFloor(floorNum);
+      const lastTarget = floorAgents.length ? floorAgents[floorAgents.length - 1].dispatch_target : "";
+      if (lastTarget) return lastTarget;
+      const floorMapTarget = systemData?.floor_dispatch_targets?.[String(floorNum)];
+      if (floorMapTarget) return String(floorMapTarget);
+      if (floorNum === 1) return systemData?.dispatch_target || systemData?.dispatch_channel || "#stock-news";
+      return "output channel";
+    }
+
+    function getInitials(name) {
+      const clean = String(name || "A").trim();
+      if (!clean) return "A";
+      if (typeof Intl !== "undefined" && typeof Intl.Segmenter === "function") {
+        const seg = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+        return Array.from(seg.segment(clean), (s) => s.segment).slice(0, 2).join("").toUpperCase();
+      }
+      return Array.from(clean).slice(0, 2).join("").toUpperCase();
+    }
+
+    function createFallbackPortraitSvg(name, role, colorHex = "#0071e3") {
+      const initials = getInitials(name).replace(/[<>&"]/g, "");
+      const safeRole = String(role || "UNIT").slice(0, 16).replace(/[<>&"]/g, "");
+      const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400">
+        <defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1e293b"/><stop offset="100%" stop-color="#0f172a"/></linearGradient></defs>
+        <rect width="400" height="400" fill="url(#g)"/>
+        <circle cx="200" cy="175" r="78" fill="${colorHex}" opacity="0.22"/>
+        <circle cx="200" cy="175" r="64" fill="${colorHex}"/>
+        <text x="200" y="196" text-anchor="middle" fill="#ffffff" font-family="Inter, sans-serif" font-size="54" font-weight="700">${initials}</text>
+        <text x="200" y="286" text-anchor="middle" fill="#94a3b8" font-family="monospace" font-size="18" font-weight="600">${safeRole}</text>
+      </svg>`;
+      return `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
+    }
+
+    function createFallbackSpriteTexture(name, colorHex = "#0071e3") {
+      const c = document.createElement("canvas");
+      c.width = 256;
+      c.height = 320;
+      const g = c.getContext("2d");
+      g.fillStyle = colorHex;
+      g.beginPath();
+      if (typeof g.roundRect === "function") {
+        g.roundRect(76, 152, 104, 134, 34);
+      } else {
+        g.rect(76, 152, 104, 134);
+      }
+      g.fill();
+      g.fillStyle = "#1d1d1f";
+      g.beginPath();
+      g.arc(128, 102, 66, 0, Math.PI * 2);
+      g.fill();
+      g.strokeStyle = "#ffffff";
+      g.lineWidth = 8;
+      g.stroke();
+      g.fillStyle = "#ffffff";
+      g.font = '700 46px "Inter", sans-serif';
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillText(getInitials(name), 128, 105);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function setSimStateUI(prefix, valueText, stateClass = "") {
+      const container = document.getElementById("simStateLabel");
+      container.textContent = "";
+      const prefixSpan = document.createElement("span");
+      prefixSpan.textContent = `${prefix}: `;
+      prefixSpan.style.color = "var(--muted)";
+      const valSpan = document.createElement("span");
+      valSpan.className = `sim-state-val ${stateClass}`.trim();
+      valSpan.textContent = valueText;
+      container.append(prefixSpan, valSpan);
+    }
+
+    function showBanner(msg, amber = false) {
+      const warn = document.getElementById("warningBanner");
+      if (!msg) {
+        warn.style.display = "none";
+        warn.textContent = "";
+        return;
+      }
+      warn.style.display = "block";
+      warn.className = `warning-banner mono${amber ? " amber" : ""}`;
+      warn.textContent = msg;
+    }
+
+    /* ============================================================
+       THREE.JS ENGINE SETUP
+       ============================================================ */
+    const stageWrap = document.getElementById("stageWrap");
+    const stageBottomBar = document.getElementById("stageBottomBar");
+    const mount = document.getElementById("threeMount");
+    const labelsLayer = document.getElementById("labelsLayer");
+    const stageFadeEl = document.getElementById("stageFade");
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xd7eaf9);
+    scene.fog = new THREE.Fog(0xd7eaf9, 115, 260);
+
+    const camera = new THREE.PerspectiveCamera(42, 16 / 9, 1, 1000);
+    camera.position.set(0, 44, 72);
+
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+    } catch (err) {
+      window.__AGENT_PARK_SHOW_FALLBACK__("WebGL unavailable");
+      throw err;
+    }
+
+    const isTouchDevice = window.matchMedia && window.matchMedia("(pointer: coarse)").matches;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isTouchDevice ? 1.5 : 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.autoUpdate = false;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.05;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    mount.appendChild(renderer.domElement);
+
+    function requestShadowRefresh() {
+      renderer.shadowMap.needsUpdate = true;
+    }
+
+    let isContextLost = false;
+    renderer.domElement.addEventListener("webglcontextlost", (e) => {
+      e.preventDefault();
+      isContextLost = true;
+      renderHealthOnly(true);
+    });
+    renderer.domElement.addEventListener("webglcontextrestored", () => {
+      isContextLost = false;
+      Object.values(floorSignTex).forEach((t) => { if (t) t.needsUpdate = true; });
+      if (logoMaterial.map) logoMaterial.map.needsUpdate = true;
+      agent3DList.forEach((ag) => {
+        if (ag.spriteMesh?.material?.map) ag.spriteMesh.material.map.needsUpdate = true;
+      });
+      handleResize();
+      requestShadowRefresh();
+      renderHealthOnly(true);
+      wakeRenderer(1200);
+    });
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.065;
+    controls.maxPolarAngle = Math.PI / 2 - 0.06;
+    controls.minPolarAngle = 0.02;
+    controls.minDistance = 8;
+    controls.maxDistance = 145;
+    controls.target.set(0, 1, 1);
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.52;
+
+    let autoSpinRemaining = AUTO_SPIN_TIMEOUT_SEC;
+
+    function setAutoRotate(enabled) {
+      controls.autoRotate = enabled;
+      autoSpinRemaining = enabled ? AUTO_SPIN_TIMEOUT_SEC : 0;
+      document.getElementById("autoSpinBtn").classList.toggle("active", enabled);
+      if (enabled) wakeRenderer(1000);
+    }
+
+    // Single source of truth for aspect-ratio camera scaling
+    function fitFactor(aspect) {
+      return Math.min(2.2, Math.max(1, REF_ASPECT / Math.max(0.4, aspect || REF_ASPECT)));
+    }
+
+    function fitPos(pos, target) {
+      const k = fitFactor(camera.aspect);
+      const t = new THREE.Vector3(...target);
+      return t.clone().add(new THREE.Vector3(...pos).sub(t).multiplyScalar(k)).toArray();
+    }
+
+    let highFpsUntil = performance.now() + 2500;
+    function wakeRenderer(ms = 900) {
+      highFpsUntil = Math.max(highFpsUntil, performance.now() + ms);
+    }
+    controls.addEventListener("change", () => wakeRenderer(1000));
+
+    // Bright Daylight Rig
+    const hemiLight = new THREE.HemisphereLight(0xf4f9ff, 0xa8c296, 1.18);
+    hemiLight.position.set(0, 80, 0);
+    scene.add(hemiLight);
+
+    const sunLight = new THREE.DirectionalLight(0xfff9ee, 1.6);
+    sunLight.position.set(42, 68, 38);
+    sunLight.castShadow = true;
+    sunLight.shadow.mapSize.set(isTouchDevice ? 1024 : 2048, isTouchDevice ? 1024 : 2048);
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 220;
+    const sb = 56;
+    sunLight.shadow.camera.left = -sb;
+    sunLight.shadow.camera.right = sb;
+    sunLight.shadow.camera.top = sb;
+    sunLight.shadow.camera.bottom = -sb;
+    sunLight.shadow.bias = -0.0005;
+    scene.add(sunLight);
+
+    const fillLight = new THREE.DirectionalLight(0xdbeeff, 0.48);
+    fillLight.position.set(-36, 26, -30);
+    scene.add(fillLight);
+
+    /* ============================================================
+       SHARED CACHED RESOURCES
+       ============================================================ */
+    const sharedResources = new Set();
+    function share(res) { sharedResources.add(res); return res; }
+
+    const matWhiteAlum = share(new THREE.MeshStandardMaterial({ color: 0xf4f5f7, roughness: 0.28, metalness: 0.18 }));
+    const matSilver = share(new THREE.MeshStandardMaterial({ color: 0xd2d6dc, roughness: 0.25, metalness: 0.62 }));
+    const matOak = share(new THREE.MeshStandardMaterial({ color: 0xd4a97c, roughness: 0.54, metalness: 0.04 }));
+    const matOakDark = share(new THREE.MeshStandardMaterial({ color: 0x9b714a, roughness: 0.54, metalness: 0.05 }));
+    const matTerrazzo = share(new THREE.MeshStandardMaterial({ color: 0xeceef1, roughness: 0.72, metalness: 0.04 }));
+    const matGlass = share(new THREE.MeshPhysicalMaterial({
+      color: 0xd9f0ff,
+      transparent: true,
+      opacity: 0.28,
+      roughness: 0.08,
+      metalness: 0.08,
+      depthWrite: false,
+      side: THREE.DoubleSide
+    }));
+    const matDarkScreen = share(new THREE.MeshStandardMaterial({ color: 0x161b26, roughness: 0.22, metalness: 0.28 }));
+    const matScreenGlow = share(new THREE.MeshStandardMaterial({ color: 0xe0f2fe, emissive: 0x38bdf8, emissiveIntensity: 0.25, roughness: 0.2 }));
+    const matGrass = share(new THREE.MeshStandardMaterial({ color: 0x7cb362, roughness: 0.92, metalness: 0 }));
+    const matGrassInner = share(new THREE.MeshStandardMaterial({ color: 0x84bd69, roughness: 0.9, metalness: 0 }));
+    const matPath = share(new THREE.MeshStandardMaterial({ color: 0xe6e4de, roughness: 0.85 }));
+    const matHitbox = share(new THREE.MeshBasicMaterial({ visible: false }));
+    const matShadowDisc = share(new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
+    const matPacket = share(new THREE.MeshStandardMaterial({ color: 0x0071e3, emissive: 0x38bdf8, emissiveIntensity: 0.65, roughness: 0.2 }));
+    const matLampBulb = share(new THREE.MeshStandardMaterial({ color: 0xfde68a, emissive: 0xfbbf24, emissiveIntensity: 0.6 }));
+    const matPodBaseActive = share(new THREE.MeshStandardMaterial({ color: 0xe6f9f1, roughness: 0.4 }));
+    const matPodBaseIdle = share(new THREE.MeshStandardMaterial({ color: 0xe5e7eb, roughness: 0.4 }));
+    const matReadyRing = share(new THREE.MeshBasicMaterial({ color: 0x0071e3, transparent: true, opacity: 0.32, side: THREE.DoubleSide }));
+    const matSlotOutline = share(new THREE.LineBasicMaterial({ color: 0x94a3b8 }));
+
+    const geoBeacon = share(new THREE.SphereGeometry(0.44, 10, 10));
+    const beaconMats = {
+      done: share(new THREE.MeshBasicMaterial({ color: 0x10b981 })),
+      running: share(new THREE.MeshBasicMaterial({ color: 0x38bdf8 })),
+      error: share(new THREE.MeshBasicMaterial({ color: 0xef4444 })),
+      skipped: share(new THREE.MeshBasicMaterial({ color: 0xf59e0b }))
+    };
+
+    const geoParticle = share(new THREE.SphereGeometry(0.11, 8, 8));
+    const particleMatCache = new Map();
+    function getParticleMat(hex) {
+      if (!particleMatCache.has(hex)) particleMatCache.set(hex, share(new THREE.MeshBasicMaterial({ color: hex })));
+      return particleMatCache.get(hex);
+    }
+
+    const geoAgentShadow = share(new THREE.CircleGeometry(0.92, 20));
+    const geoAgentPlane = share((() => { const g = new THREE.PlaneGeometry(1, 1); g.translate(0, 0.5, 0); return g; })());
+    const geoAgentHitbox = share(new THREE.CylinderGeometry(1.0, 1.05, 3.15, 10));
+    const geoPacket = share(new THREE.BoxGeometry(0.55, 0.42, 0.14));
+    const geoBayMat = share(new THREE.PlaneGeometry(7.2, 6.2));
+    const geoBayEdges = share(new THREE.EdgesGeometry(new THREE.PlaneGeometry(7.25, 6.25)));
+    const geoSlotEdges = share(new THREE.EdgesGeometry(new THREE.PlaneGeometry(7.0, 6.0)));
+    const geoPartGlass = share(new THREE.BoxGeometry(0.08, 1.35, 2.4));
+    const geoDeskTop = share(new THREE.BoxGeometry(4.8, 0.14, 1.65));
+    const geoDeskLeg = share(new THREE.BoxGeometry(0.14, 0.95, 0.14));
+    const geoChair = share(new THREE.BoxGeometry(0.9, 0.95, 0.8));
+    const geoEmptyDesk = share(new THREE.BoxGeometry(4.6, 0.14, 1.55));
+    const geoEmptyMon = share(new THREE.BoxGeometry(1.6, 0.92, 0.08));
+    const geoReadyRing = share(new THREE.RingGeometry(0.85, 1.0, 24));
+    const geoPodBase = share(new THREE.CylinderGeometry(2.3, 2.4, 0.18, 28));
+    const geoPodGlass = share(new THREE.CylinderGeometry(2.0, 2.0, 4.2, 28, 1, true));
+    const geoPodCore = share(new THREE.CylinderGeometry(0.85, 0.85, 3.2, 20));
+    const geoPodLed = share(new THREE.TorusGeometry(0.88, 0.05, 8, 20));
+    const geoPodBeam = share(new THREE.CylinderGeometry(0.65, 1.4, 16, 20, 1, true));
+
+    const geoTrunk = share(new THREE.CylinderGeometry(0.14, 0.2, 1.3, 7));
+    const geoCrown1 = share(new THREE.DodecahedronGeometry(0.95, 1));
+    const geoCrown2 = share(new THREE.DodecahedronGeometry(0.66, 1));
+    const geoCrown3 = share(new THREE.DodecahedronGeometry(0.6, 1));
+    const geoPlanter = share(new THREE.CylinderGeometry(0.55, 0.45, 0.72, 16));
+    const matTrunk = share(new THREE.MeshStandardMaterial({ color: 0x7c5838, roughness: 0.9 }));
+    const matPlanter = share(new THREE.MeshStandardMaterial({ color: 0xe2e5ea, roughness: 0.65 }));
+    const matIndoorLeaf = share(new THREE.MeshStandardMaterial({ color: 0x4c8c4a, roughness: 0.86 }));
+    const matCrownInstanced = share(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }));
+    const TREE_GREENS = [
+      new THREE.Color(0x4c8c4a),
+      new THREE.Color(0x5ca054),
+      new THREE.Color(0x3e7a40),
+      new THREE.Color(0x67ad5b)
+    ];
+
+    function disposeUnsharedTree(group) {
+      group.traverse((obj) => {
+        if (obj.geometry && !sharedResources.has(obj.geometry)) obj.geometry.dispose();
+        const mats = Array.isArray(obj.material) ? obj.material : obj.material ? [obj.material] : [];
+        mats.forEach((m) => {
+          if (!sharedResources.has(m)) {
+            if (m.map && !sharedResources.has(m.map)) m.map.dispose();
+            m.dispose();
+          }
+        });
+      });
+    }
+
+    function addInstancedForest(parentGroup, transforms, castShadows = true) {
+      const count = transforms.length;
+      if (!count) return;
+      const instTrunk = new THREE.InstancedMesh(geoTrunk, matTrunk, count);
+      const instC1 = new THREE.InstancedMesh(geoCrown1, matCrownInstanced, count);
+      const instC2 = new THREE.InstancedMesh(geoCrown2, matCrownInstanced, count);
+      const instC3 = new THREE.InstancedMesh(geoCrown3, matCrownInstanced, count);
+
+      instTrunk.castShadow = castShadows;
+      instC1.castShadow = castShadows;
+      instC1.receiveShadow = true;
+
+      const dummy = new THREE.Object3D();
+      transforms.forEach((tr, i) => {
+        const s = tr.scale;
+        const col = TREE_GREENS[i % TREE_GREENS.length];
+
+        dummy.position.set(tr.x, tr.y + 0.65 * s, tr.z);
+        dummy.rotation.set(0, tr.rot || 0, 0);
+        dummy.scale.setScalar(s);
+        dummy.updateMatrix();
+        instTrunk.setMatrixAt(i, dummy.matrix);
+
+        dummy.position.set(tr.x, tr.y + 1.85 * s, tr.z);
+        dummy.updateMatrix();
+        instC1.setMatrixAt(i, dummy.matrix);
+        instC1.setColorAt(i, col);
+
+        dummy.position.set(tr.x + 0.45 * s, tr.y + 1.55 * s, tr.z + 0.24 * s);
+        dummy.updateMatrix();
+        instC2.setMatrixAt(i, dummy.matrix);
+        instC2.setColorAt(i, col);
+
+        dummy.position.set(tr.x - 0.42 * s, tr.y + 1.62 * s, tr.z - 0.22 * s);
+        dummy.updateMatrix();
+        instC3.setMatrixAt(i, dummy.matrix);
+        instC3.setColorAt(i, col);
+      });
+
+      [instTrunk, instC1, instC2, instC3].forEach((im) => {
+        im.instanceMatrix.needsUpdate = true;
+        if (im.instanceColor) im.instanceColor.needsUpdate = true;
+        parentGroup.add(im);
+      });
+    }
+
+    function createIndoorPlanterTree(x, z, scale = 1) {
+      const g = new THREE.Group();
+      const pot = new THREE.Mesh(geoPlanter, matPlanter);
+      pot.scale.setScalar(scale);
+      pot.position.y = 0.36 * scale;
+      pot.castShadow = true;
+      pot.receiveShadow = true;
+      g.add(pot);
+
+      const s = 0.84 * scale;
+      const trunk = new THREE.Mesh(geoTrunk, matTrunk);
+      trunk.scale.setScalar(s);
+      trunk.position.y = 0.42 * scale + 0.65 * s;
+      trunk.castShadow = true;
+      g.add(trunk);
+
+      const c1 = new THREE.Mesh(geoCrown1, matIndoorLeaf);
+      c1.scale.setScalar(s);
+      c1.position.y = 0.42 * scale + 1.85 * s;
+      c1.castShadow = true;
+      g.add(c1);
+
+      const c2 = new THREE.Mesh(geoCrown2, matIndoorLeaf);
+      c2.scale.setScalar(s);
+      c2.position.set(0.42 * s, 0.42 * scale + 1.55 * s, 0.22 * s);
+      g.add(c2);
+
+      g.position.set(x, 0, z);
+      return g;
+    }
+
+    /* ============================================================
+       LOGO & CACHED FLOOR SIGN TEXTURES
+       ============================================================ */
+    let hasCustomLogoTexture = false;
+    let texturesInitialized = false;
+
+    function createPlaceholderLogoTexture() {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 512;
+      const g = c.getContext("2d");
+      g.fillStyle = "#ffffff";
+      g.fillRect(0, 0, 512, 512);
+      g.strokeStyle = "#d1d5db";
+      g.lineWidth = 8;
+      g.setLineDash([16, 12]);
+      g.beginPath();
+      g.arc(256, 224, 130, 0, Math.PI * 2);
+      g.stroke();
+      g.setLineDash([]);
+      g.strokeStyle = "#1d1d1f";
+      g.lineWidth = 14;
+      g.beginPath();
+      g.moveTo(256, 140);
+      g.lineTo(324, 260);
+      g.lineTo(188, 260);
+      g.closePath();
+      g.stroke();
+      g.fillStyle = "#1d1d1f";
+      g.font = '700 40px "Inter", sans-serif';
+      g.textAlign = "center";
+      g.fillText(COMPANY_CONFIG.name, 256, 422);
+      g.fillStyle = "#6e6e73";
+      g.font = '600 22px "JetBrains Mono", monospace';
+      g.fillText("LOGO SLOT", 256, 462);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    function createFloorSignTexture(title) {
+      const c = document.createElement("canvas");
+      c.width = 512;
+      c.height = 96;
+      const g = c.getContext("2d");
+      g.fillStyle = "#ffffff";
+      g.fillRect(0, 0, 512, 96);
+      g.fillStyle = "#1d1d1f";
+      g.font = '700 30px "Inter", sans-serif';
+      g.textAlign = "center";
+      g.fillText(title, 256, 58);
+      const tex = new THREE.CanvasTexture(c);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    }
+
+    const floorSignTex = {};
+    const logoMaterial = share(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+    const floorSignMat = share(new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false }));
+
+    function rebuildCanvasTextures() {
+      [1, 2, 3].forEach((n) => {
+        const key = `floor-${n}`;
+        const prev = floorSignTex[key];
+        floorSignTex[key] = createFloorSignTexture(FLOOR_META[n].sign);
+        if (prev) prev.dispose();
+      });
+      const activeKey = FLOOR_ORDER.includes(currentView) ? currentView : "floor-1";
+      floorSignMat.map = floorSignTex[activeKey];
+      floorSignMat.needsUpdate = true;
+
+      if (!hasCustomLogoTexture) {
+        const prevLogo = logoMaterial.map;
+        logoMaterial.map = createPlaceholderLogoTexture();
+        logoMaterial.needsUpdate = true;
+        if (prevLogo) prevLogo.dispose();
+      }
+      texturesInitialized = true;
+      wakeRenderer(400);
+    }
+
+    function applyCompanyBranding() {
+      document.getElementById("sysName").textContent = COMPANY_CONFIG.name;
+      document.getElementById("hqDisplayName").textContent = COMPANY_CONFIG.name;
+      document.getElementById("hqDisplaySub").textContent = COMPANY_CONFIG.subtitle;
+
+      if (COMPANY_CONFIG.logoUrl) {
+        const hMark = document.getElementById("headerLogoMark");
+        const sSlot = document.getElementById("sidebarLogoSlot");
+
+        new THREE.TextureLoader().load(
+          COMPANY_CONFIG.logoUrl,
+          (tex) => {
+            tex.colorSpace = THREE.SRGBColorSpace;
+            hasCustomLogoTexture = true;
+            const prev = logoMaterial.map;
+            logoMaterial.map = tex;
+            logoMaterial.needsUpdate = true;
+            if (prev) prev.dispose();
+            wakeRenderer(500);
+          },
+          undefined,
+          () => { /* keep placeholder texture */ }
+        );
+
+        const i1 = document.createElement("img");
+        i1.src = COMPANY_CONFIG.logoUrl;
+        i1.alt = "logo";
+        i1.onerror = () => { hMark.textContent = "HQ"; };
+        i1.onload = () => { hMark.textContent = ""; hMark.appendChild(i1); };
+
+        const i2 = document.createElement("img");
+        i2.src = COMPANY_CONFIG.logoUrl;
+        i2.alt = "logo";
+        i2.onerror = () => { sSlot.textContent = "LOGO SLOT"; sSlot.style.borderStyle = "dashed"; };
+        i2.onload = () => { sSlot.textContent = ""; sSlot.appendChild(i2); sSlot.style.borderStyle = "solid"; };
+      }
+    }
+
+    /* ============================================================
+       SCENE 1: APPLE PARK 3D RING CAMPUS (EXTERIOR)
+       ============================================================ */
+    const campusGroup = new THREE.Group();
+    scene.add(campusGroup);
+
+    const campusRaycastMeshes = [];
+    const campusFloorMeta = {};
+
+    function buildAppleParkCampus() {
+      const ground = new THREE.Mesh(new THREE.CylinderGeometry(560, 560, 1, 64), matGrass);
+      ground.position.y = -0.5;
+      ground.receiveShadow = true;
+      campusGroup.add(ground);
+      campusRaycastMeshes.push(ground);
+
+      const roadRing = new THREE.Mesh(
+        new THREE.RingGeometry(31.5, 34.8, 72),
+        new THREE.MeshStandardMaterial({ color: 0xd8dce2, roughness: 0.88 })
+      );
+      roadRing.rotation.x = -Math.PI / 2;
+      roadRing.position.y = 0.06;
+      roadRing.receiveShadow = true;
+      campusGroup.add(roadRing);
+
+      const plazaRing = new THREE.Mesh(new THREE.RingGeometry(15.2, 26.8, 72), matPath);
+      plazaRing.rotation.x = -Math.PI / 2;
+      plazaRing.position.y = 0.12;
+      plazaRing.receiveShadow = true;
+      campusGroup.add(plazaRing);
+
+      const courtyardLawn = new THREE.Mesh(new THREE.CircleGeometry(15.3, 64), matGrassInner);
+      courtyardLawn.rotation.x = -Math.PI / 2;
+      courtyardLawn.position.y = 0.18;
+      courtyardLawn.receiveShadow = true;
+      campusGroup.add(courtyardLawn);
+
+      const pond = new THREE.Mesh(
+        new THREE.CircleGeometry(4.2, 36),
+        new THREE.MeshPhysicalMaterial({ color: 0x6db9e8, roughness: 0.08, metalness: 0.15, clearcoat: 1 })
+      );
+      pond.rotation.x = -Math.PI / 2;
+      pond.scale.set(1.35, 0.85, 1);
+      pond.position.set(-4.2, 0.24, -2.5);
+      campusGroup.add(pond);
+
+      const walk1 = new THREE.Mesh(new THREE.BoxGeometry(30.4, 0.08, 1.35), matPath);
+      walk1.position.y = 0.22;
+      campusGroup.add(walk1);
+      const walk2 = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.08, 30.4), matPath);
+      walk2.position.y = 0.22;
+      campusGroup.add(walk2);
+
+      const rainbowColors = [0xef4444, 0xf97316, 0xfacc15, 0x22c55e, 0x3b82f6, 0x8b5cf6];
+      const rainbowGroup = new THREE.Group();
+      rainbowColors.forEach((col, i) => {
+        const arc = new THREE.Mesh(
+          new THREE.TorusGeometry(2.5 - i * 0.13, 0.065, 10, 32, Math.PI),
+          new THREE.MeshStandardMaterial({ color: col, roughness: 0.35 })
+        );
+        rainbowGroup.add(arc);
+      });
+      rainbowGroup.position.set(4.5, 0.22, 2.8);
+      rainbowGroup.rotation.y = -Math.PI / 5;
+      campusGroup.add(rainbowGroup);
+
+      // --- 3-STORY APPLE PARK RING ---
+      const outerR = 24.0;
+      const innerR = 16.8;
+      const floorH = 2.15;
+      const segs = 72;
+
+      const ringShape = new THREE.Shape();
+      ringShape.absarc(0, 0, outerR - 0.15, 0, Math.PI * 2, false);
+      const ringHole = new THREE.Path();
+      ringHole.absarc(0, 0, innerR + 0.15, 0, Math.PI * 2, true);
+      ringShape.holes.push(ringHole);
+      const sharedSlabGeo = new THREE.ExtrudeGeometry(ringShape, { depth: 0.25, bevelEnabled: false, curveSegments: 64 });
+
+      const finShape = new THREE.Shape();
+      finShape.absarc(0, 0, outerR + 1.6, 0, Math.PI * 2, false);
+      const finHole = new THREE.Path();
+      finHole.absarc(0, 0, innerR - 1.2, 0, Math.PI * 2, true);
+      finShape.holes.push(finHole);
+      const sharedFinGeo = new THREE.ExtrudeGeometry(finShape, { depth: 0.22, bevelEnabled: false, curveSegments: 64 });
+
+      [1, 2, 3].forEach((fNum) => {
+        const fl = FLOOR_META[fNum];
+        const yBase = (fNum - 1) * floorH + 0.14;
+        const floorGroup = new THREE.Group();
+
+        const slabMat = new THREE.MeshStandardMaterial({ color: 0xe9ecef, roughness: 0.6 });
+        const slab = new THREE.Mesh(sharedSlabGeo, slabMat);
+        slab.rotation.x = Math.PI / 2;
+        slab.position.y = yBase + 0.28;
+        slab.receiveShadow = true;
+        floorGroup.add(slab);
+
+        const outerMat = new THREE.MeshPhysicalMaterial({
+          color: 0xdcebf7,
+          transparent: true,
+          opacity: 0.45,
+          roughness: 0.08,
+          metalness: 0.12,
+          side: THREE.FrontSide
+        });
+        const outerGlass = new THREE.Mesh(new THREE.CylinderGeometry(outerR, outerR, floorH - 0.18, segs, 1, true), outerMat);
+        outerGlass.position.y = yBase + floorH / 2;
+        outerGlass.userData = { floorId: fl.id, floorNum: fNum, baseOpacity: outerMat.opacity };
+        floorGroup.add(outerGlass);
+        campusRaycastMeshes.push(outerGlass);
+
+        const innerMat = outerMat.clone();
+        innerMat.side = THREE.BackSide;
+        const innerGlass = new THREE.Mesh(new THREE.CylinderGeometry(innerR, innerR, floorH - 0.18, segs, 1, true), innerMat);
+        innerGlass.position.y = yBase + floorH / 2;
+        innerGlass.userData = { floorId: fl.id, floorNum: fNum, baseOpacity: innerMat.opacity };
+        floorGroup.add(innerGlass);
+        campusRaycastMeshes.push(innerGlass);
+
+        const canopyFin = new THREE.Mesh(sharedFinGeo, matWhiteAlum);
+        canopyFin.rotation.x = Math.PI / 2;
+        canopyFin.position.y = yBase + floorH + 0.08;
+        canopyFin.castShadow = true;
+        canopyFin.receiveShadow = true;
+        canopyFin.userData = { floorId: fl.id, floorNum: fNum, linkedGlass: outerGlass };
+        floorGroup.add(canopyFin);
+        campusRaycastMeshes.push(canopyFin);
+
+        const beaconsGroup = new THREE.Group();
+        beaconsGroup.position.y = yBase + 1.05;
+        floorGroup.add(beaconsGroup);
+
+        campusFloorMeta[fNum] = { outerGlass, innerGlass, slabMat, beaconsGroup };
+        campusGroup.add(floorGroup);
+      });
+
+      const mullionInst = new THREE.InstancedMesh(new THREE.BoxGeometry(0.14, floorH * 3, 0.18), matWhiteAlum, 36);
+      const dummy = new THREE.Object3D();
+      for (let m = 0; m < 36; m++) {
+        const ang = (m / 36) * Math.PI * 2;
+        dummy.position.set(Math.cos(ang) * (outerR + 0.04), floorH * 1.5 + 0.14, Math.sin(ang) * (outerR + 0.04));
+        dummy.rotation.set(0, -ang, 0);
+        dummy.scale.setScalar(1);
+        dummy.updateMatrix();
+        mullionInst.setMatrixAt(m, dummy.matrix);
+      }
+      mullionInst.instanceMatrix.needsUpdate = true;
+      campusGroup.add(mullionInst);
+
+      const solarShape = new THREE.Shape();
+      solarShape.absarc(0, 0, outerR - 0.5, 0, Math.PI * 2, false);
+      const solarHole = new THREE.Path();
+      solarHole.absarc(0, 0, innerR + 0.5, 0, Math.PI * 2, true);
+      solarShape.holes.push(solarHole);
+      const solarRoof = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(solarShape, { depth: 0.16, bevelEnabled: false, curveSegments: 64 }),
+        new THREE.MeshStandardMaterial({ color: 0x2a364b, roughness: 0.35, metalness: 0.5 })
+      );
+      solarRoof.rotation.x = Math.PI / 2;
+      solarRoof.position.y = floorH * 3 + 0.42;
+      campusGroup.add(solarRoof);
+      campusRaycastMeshes.push(solarRoof);
+
+      const entryPlaza = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.16, 9), matPath);
+      entryPlaza.position.set(0, 0.08, 29.8);
+      entryPlaza.receiveShadow = true;
+      campusGroup.add(entryPlaza);
+
+      const monolithBase = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.5, 1.4), matWhiteAlum);
+      monolithBase.position.set(0, 0.36, 30.6);
+      monolithBase.castShadow = true;
+      campusGroup.add(monolithBase);
+
+      const monolithFrame = new THREE.Mesh(new THREE.BoxGeometry(4.6, 4.6, 0.45), matOak);
+      monolithFrame.position.set(0, 2.86, 30.6);
+      monolithFrame.castShadow = true;
+      campusGroup.add(monolithFrame);
+
+      const logoFront = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 4.1), logoMaterial);
+      logoFront.position.set(0, 2.86, 30.86);
+      campusGroup.add(logoFront);
+      const logoBack = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 4.1), logoMaterial);
+      logoBack.position.set(0, 2.86, 30.34);
+      logoBack.rotation.y = Math.PI;
+      campusGroup.add(logoBack);
+
+      let seed = 42;
+      const rand = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+      const innerTransforms = [];
+      const outerTransforms = [];
+
+      for (let i = 0; i < 42; i++) {
+        const ang = rand() * Math.PI * 2;
+        const rad = 2.4 + rand() * 11.4;
+        const tx = Math.cos(ang) * rad;
+        const tz = Math.sin(ang) * rad;
+        if (Math.abs(tx) < 1.5 || Math.abs(tz) < 1.5) continue;
+        if (Math.hypot(tx + 4.2, tz + 2.5) < 5.2) continue;
+        if (Math.hypot(tx - 4.5, tz - 2.8) < 3.6) continue;
+        innerTransforms.push({ x: tx, y: 0.18, z: tz, scale: 0.75 + rand() * 0.65, rot: rand() * Math.PI * 2 });
+      }
+
+      for (let i = 0; i < 95; i++) {
+        const ang = rand() * Math.PI * 2;
+        const rad = 36.5 + rand() * 44;
+        const tx = Math.cos(ang) * rad;
+        const tz = Math.sin(ang) * rad;
+        if (tz > 24 && Math.abs(tx) < 8) continue;
+        outerTransforms.push({ x: tx, y: 0, z: tz, scale: 0.95 + rand() * 0.9, rot: rand() * Math.PI * 2 });
+      }
+
+      addInstancedForest(campusGroup, innerTransforms, true);
+      addInstancedForest(campusGroup, outerTransforms, false);
+    }
+
+    function syncCampusBeacons() {
+      [1, 2, 3].forEach((fNum) => {
+        const meta = campusFloorMeta[fNum];
+        const fAgents = getAgentsOnFloor(fNum);
+        const count = fAgents.length;
+        const hasError = fAgents.some((a) => a.status === "error");
+        const active = count > 0;
+
+        meta.slabMat.color.setHex(hasError ? 0xfee2e2 : active ? 0xf5e5d0 : 0xe9ecef);
+        meta.slabMat.emissive.setHex(hasError ? 0xef4444 : active ? 0xffe4b8 : 0x000000);
+        meta.slabMat.emissiveIntensity = hasError ? 0.25 : active ? 0.24 : 0;
+        meta.outerGlass.material.color.setHex(hasError ? 0xfecaca : active ? 0xcdf2ff : 0xdcebf7);
+        meta.outerGlass.userData.baseOpacity = active ? 0.52 : 0.42;
+        meta.outerGlass.material.opacity = meta.outerGlass.userData.baseOpacity;
+
+        while (meta.beaconsGroup.children.length) meta.beaconsGroup.remove(meta.beaconsGroup.children[0]);
+        fAgents.forEach((ag, a) => {
+          const ang = (Math.PI * 0.24) + a * 0.22;
+          const b = new THREE.Mesh(geoBeacon, beaconMats[ag.status] || beaconMats.done);
+          b.position.set(Math.cos(ang) * 20.5, 0, Math.sin(ang) * 20.5);
+          meta.beaconsGroup.add(b);
+        });
+      });
+    }
+
+    /* ============================================================
+       SCENE 2: MULTI-FLOOR APPLE PARK INTERIOR
+       ============================================================ */
+    const interiorGroup = new THREE.Group();
+    interiorGroup.visible = false;
+    scene.add(interiorGroup);
+
+    const floorGroups = { 1: new THREE.Group(), 2: new THREE.Group(), 3: new THREE.Group() };
+    Object.values(floorGroups).forEach((g) => interiorGroup.add(g));
+
+    const floorUplinks = {};
+    const floorHitboxes = { 1: [], 2: [], 3: [] };
+    const floorDeskTargets = { 1: [], 2: [], 3: [] };
+
+    function buildInteriorShell() {
+      const outsideLawn = new THREE.Mesh(new THREE.PlaneGeometry(640, 640), matGrass);
+      outsideLawn.rotation.x = -Math.PI / 2;
+      outsideLawn.position.y = -0.45;
+      outsideLawn.receiveShadow = true;
+      interiorGroup.add(outsideLawn);
+
+      const extTreeTransforms = [
+        [-22, -16], [-14, -18], [-5, -17], [6, -18], [15, -16], [23, -15],
+        [-24, -4], [-23, 8], [23, -5], [24, 7]
+      ].map(([x, z], idx) => ({ x, y: -0.45, z, scale: 1.65 + (idx % 3) * 0.3, rot: idx }));
+      addInstancedForest(interiorGroup, extTreeTransforms, true);
+
+      const floorSlab = new THREE.Mesh(new THREE.BoxGeometry(36, 0.4, 22), matTerrazzo);
+      floorSlab.position.y = -0.2;
+      floorSlab.receiveShadow = true;
+      interiorGroup.add(floorSlab);
+
+      const grid = new THREE.GridHelper(36, 18, 0xd8dce3, 0xe2e5eb);
+      grid.position.y = 0.02;
+      grid.scale.z = 22 / 36;
+      interiorGroup.add(grid);
+
+      const corridorStrip = new THREE.Mesh(
+        new THREE.PlaneGeometry(34, 2.8),
+        new THREE.MeshStandardMaterial({ color: 0xe9dfd2, roughness: 0.7 })
+      );
+      corridorStrip.rotation.x = -Math.PI / 2;
+      corridorStrip.position.set(0, 0.03, CORRIDOR_Z);
+      corridorStrip.receiveShadow = true;
+      interiorGroup.add(corridorStrip);
+
+      const backGlass = new THREE.Mesh(new THREE.BoxGeometry(36, 6.2, 0.14), matGlass);
+      backGlass.position.set(0, 3.1, -10.9);
+      interiorGroup.add(backGlass);
+      [-17.9, 17.9].forEach((sx) => {
+        const sideGlass = new THREE.Mesh(new THREE.BoxGeometry(0.14, 6.2, 22), matGlass);
+        sideGlass.position.set(sx, 3.1, 0);
+        interiorGroup.add(sideGlass);
+      });
+
+      [-16, -8, 8, 16].forEach((cx) => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 6.4, 20), matSilver);
+        col.position.set(cx, 3.2, -10.6);
+        col.castShadow = true;
+        interiorGroup.add(col);
+      });
+
+      const oakCanopy = new THREE.Mesh(new THREE.BoxGeometry(36.6, 0.48, 3.2), matOak);
+      oakCanopy.position.set(0, 6.35, -9.6);
+      oakCanopy.castShadow = true;
+      interiorGroup.add(oakCanopy);
+
+      const whiteRoofLip = new THREE.Mesh(new THREE.BoxGeometry(37.4, 0.22, 4.2), matWhiteAlum);
+      whiteRoofLip.position.set(0, 6.7, -9.9);
+      interiorGroup.add(whiteRoofLip);
+
+      const coreWall = new THREE.Mesh(new THREE.BoxGeometry(5.2, 5.8, 0.5), matWhiteAlum);
+      coreWall.position.set(0, 2.9, -10.35);
+      coreWall.castShadow = true;
+      coreWall.receiveShadow = true;
+      interiorGroup.add(coreWall);
+
+      const coreOakBackdrop = new THREE.Mesh(new THREE.BoxGeometry(4.4, 3.2, 0.12), matOak);
+      coreOakBackdrop.position.set(0, 3.5, -10.06);
+      interiorGroup.add(coreOakBackdrop);
+
+      const interiorLogoPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 2.6), logoMaterial);
+      interiorLogoPlane.position.set(0, 3.6, -9.98);
+      interiorGroup.add(interiorLogoPlane);
+
+      const floorSignMesh = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 0.78), floorSignMat);
+      floorSignMesh.position.set(0, 1.35, -10.05);
+      interiorGroup.add(floorSignMesh);
+
+      interiorGroup.add(createIndoorPlanterTree(-5.2, -8.8, 1.0));
+      interiorGroup.add(createIndoorPlanterTree(5.2, -8.8, 1.0));
+      interiorGroup.add(createIndoorPlanterTree(-15.8, -8.6, 1.05));
+      interiorGroup.add(createIndoorPlanterTree(15.8, -8.6, 1.05));
+
+      const lounge = new THREE.Group();
+      lounge.position.set(-13.2, 0, 5.4);
+      const barCounter = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.05, 1.15), matOak);
+      barCounter.position.set(0, 0.525, -2.0);
+      barCounter.castShadow = true;
+      barCounter.receiveShadow = true;
+      lounge.add(barCounter);
+      const espresso = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 0.65), matSilver);
+      espresso.position.set(-1.1, 1.35, -2.0);
+      espresso.castShadow = true;
+      lounge.add(espresso);
+      const cafeTable = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.05, 0.1, 24), matOak);
+      cafeTable.position.set(-0.4, 0.85, 1.1);
+      cafeTable.castShadow = true;
+      lounge.add(cafeTable);
+      const tableLeg = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.25, 0.85, 12), matSilver);
+      tableLeg.position.set(-0.4, 0.425, 1.1);
+      lounge.add(tableLeg);
+      [-1.7, 0.9].forEach((sx) => {
+        const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.55, 16), matWhiteAlum);
+        stool.position.set(sx, 0.275, 1.1);
+        stool.castShadow = true;
+        lounge.add(stool);
+      });
+      lounge.add(createIndoorPlanterTree(2.0, 2.2, 0.85));
+      interiorGroup.add(lounge);
+    }
+
+    const geoMonA = share(new THREE.BoxGeometry(1.55, 0.95, 0.08));
+    const geoScrA = share(new THREE.PlaneGeometry(1.44, 0.84));
+    const geoUltra = share(new THREE.BoxGeometry(2.35, 0.95, 0.08));
+    const geoScrUltra = share(new THREE.PlaneGeometry(2.22, 0.84));
+    const geoVertMon = share(new THREE.BoxGeometry(0.75, 1.25, 0.08));
+    const geoPad = share(new THREE.BoxGeometry(0.75, 0.05, 0.55));
+    const geoBinder = share(new THREE.BoxGeometry(0.85, 0.12, 0.65));
+    const geoLamp = share(new THREE.SphereGeometry(0.22, 10, 10));
+    const geoPhone = share(new THREE.BoxGeometry(0.65, 0.28, 0.55));
+
+    function createWorkstationBay(slot, slotIdx, globalAgentIdx) {
+      const bay = new THREE.Group();
+      bay.position.set(slot.x, 0, slot.z);
+
+      const matMat = new THREE.MeshStandardMaterial({
+        color: 0xffffff,
+        roughness: 0.85,
+        transparent: true,
+        opacity: 0.58
+      });
+      const floorMat = new THREE.Mesh(geoBayMat, matMat);
+      floorMat.rotation.x = -Math.PI / 2;
+      floorMat.position.y = 0.04;
+      floorMat.receiveShadow = true;
+      bay.add(floorMat);
+
+      const borderLine = new THREE.LineSegments(geoBayEdges, new THREE.LineBasicMaterial({ color: 0xcbd5e1 }));
+      borderLine.rotation.x = -Math.PI / 2;
+      borderLine.position.y = 0.06;
+      bay.add(borderLine);
+
+      const partGlass = new THREE.Mesh(geoPartGlass, matGlass);
+      partGlass.position.set(-3.55, 0.675, -1.65);
+      bay.add(partGlass);
+
+      const deskZ = -1.65;
+      const woodMat = slotIdx === 3 ? matOakDark : matOak;
+      const deskTop = new THREE.Mesh(geoDeskTop, woodMat);
+      deskTop.position.set(0, 0.95, deskZ);
+      deskTop.castShadow = true;
+      deskTop.receiveShadow = true;
+      deskTop.userData = { agentIndex: globalAgentIdx };
+      bay.add(deskTop);
+
+      [[-2.15, -0.65], [2.15, -0.65], [-2.15, 0.65], [2.15, 0.65]].forEach(([lx, lz]) => {
+        const leg = new THREE.Mesh(geoDeskLeg, woodMat);
+        leg.position.set(lx, 0.475, deskZ + lz);
+        leg.castShadow = true;
+        bay.add(leg);
+      });
+
+      if (slotIdx === 0) {
+        [-1.0, 0.85].forEach((mx) => {
+          const mon = new THREE.Mesh(geoMonA, matSilver);
+          mon.position.set(mx, 1.62, deskZ - 0.35);
+          mon.castShadow = true;
+          bay.add(mon);
+          const scr = new THREE.Mesh(geoScrA, matScreenGlow);
+          scr.position.set(mx, 1.62, deskZ - 0.305);
+          bay.add(scr);
+        });
+      } else if (slotIdx === 1) {
+        const ultra = new THREE.Mesh(geoUltra, matSilver);
+        ultra.position.set(-0.45, 1.62, deskZ - 0.35);
+        ultra.castShadow = true;
+        bay.add(ultra);
+        const scr = new THREE.Mesh(geoScrUltra, matScreenGlow);
+        scr.position.set(-0.45, 1.62, deskZ - 0.305);
+        bay.add(scr);
+        const vert = new THREE.Mesh(geoVertMon, matSilver);
+        vert.position.set(1.35, 1.72, deskZ - 0.28);
+        vert.rotation.y = -0.22;
+        bay.add(vert);
+      } else if (slotIdx === 2) {
+        const mon = new THREE.Mesh(geoMonA, matSilver);
+        mon.position.set(0, 1.64, deskZ - 0.38);
+        mon.castShadow = true;
+        bay.add(mon);
+        const scr = new THREE.Mesh(geoScrA, matScreenGlow);
+        scr.position.set(0, 1.64, deskZ - 0.335);
+        bay.add(scr);
+        [-1.55, 1.55].forEach((tx) => {
+          const pad = new THREE.Mesh(geoPad, matSilver);
+          pad.position.set(tx, 1.08, deskZ + 0.15);
+          pad.rotation.x = 0.25;
+          bay.add(pad);
+        });
+      } else if (slotIdx === 3) {
+        const mon = new THREE.Mesh(geoMonA, matDarkScreen);
+        mon.position.set(0.1, 1.62, deskZ - 0.35);
+        mon.castShadow = true;
+        bay.add(mon);
+        const scr = new THREE.Mesh(geoScrA, matScreenGlow);
+        scr.position.set(0.1, 1.62, deskZ - 0.305);
+        bay.add(scr);
+        for (let f = 0; f < 3; f++) {
+          const binder = new THREE.Mesh(geoBinder, matWhiteAlum);
+          binder.position.set(-1.55, 1.08 + f * 0.13, deskZ + 0.05);
+          binder.rotation.y = f * 0.08;
+          bay.add(binder);
+        }
+        const lamp = new THREE.Mesh(geoLamp, matLampBulb);
+        lamp.position.set(1.65, 1.38, deskZ - 0.2);
+        bay.add(lamp);
+      } else {
+        const mon = new THREE.Mesh(geoMonA, matSilver);
+        mon.position.set(-0.2, 1.62, deskZ - 0.35);
+        mon.castShadow = true;
+        bay.add(mon);
+        const scr = new THREE.Mesh(geoScrA, matScreenGlow);
+        scr.position.set(-0.2, 1.62, deskZ - 0.305);
+        bay.add(scr);
+        const planner = new THREE.Mesh(geoBinder, matWhiteAlum);
+        planner.position.set(-1.6, 1.06, deskZ + 0.18);
+        bay.add(planner);
+        const phone = new THREE.Mesh(geoPhone, matDarkScreen);
+        phone.position.set(1.5, 1.15, deskZ + 0.08);
+        bay.add(phone);
+      }
+
+      const chair = new THREE.Mesh(geoChair, matWhiteAlum);
+      chair.position.set(0, 0.55, deskZ + 1.15);
+      chair.castShadow = true;
+      bay.add(chair);
+
+      return { bay, deskTop, highlight: { mat: matMat, border: borderLine, accent: slot.accent } };
+    }
+
+    function createEmptySlotBay(slot) {
+      const slotGroup = new THREE.Group();
+      slotGroup.position.set(slot.x, 0, slot.z);
+
+      const outline = new THREE.LineSegments(geoSlotEdges, matSlotOutline);
+      outline.rotation.x = -Math.PI / 2;
+      outline.position.y = 0.04;
+      slotGroup.add(outline);
+
+      const deskTop = new THREE.Mesh(geoEmptyDesk, matOak);
+      deskTop.position.set(0, 0.95, -1.5);
+      deskTop.castShadow = true;
+      slotGroup.add(deskTop);
+
+      const dormantMon = new THREE.Mesh(geoEmptyMon, matSilver);
+      dormantMon.position.set(0, 1.58, -1.85);
+      slotGroup.add(dormantMon);
+
+      const readyRing = new THREE.Mesh(geoReadyRing, matReadyRing);
+      readyRing.rotation.x = -Math.PI / 2;
+      readyRing.position.set(0, 0.05, 0.6);
+      slotGroup.add(readyRing);
+
+      return slotGroup;
+    }
+
+    function createUplinkPod(active) {
+      const g = new THREE.Group();
+      g.position.set(UPLINK_POS.x, 0, UPLINK_POS.z);
+
+      const podBase = new THREE.Mesh(geoPodBase, active ? matPodBaseActive : matPodBaseIdle);
+      podBase.position.y = 0.09;
+      podBase.receiveShadow = true;
+      g.add(podBase);
+
+      const glassCylinder = new THREE.Mesh(geoPodGlass, matGlass);
+      glassCylinder.position.y = 2.2;
+      g.add(glassCylinder);
+
+      const serverCore = new THREE.Mesh(geoPodCore, matWhiteAlum);
+      serverCore.position.y = 1.75;
+      serverCore.castShadow = true;
+      g.add(serverCore);
+
+      const leds = [];
+      for (let i = 0; i < 4; i++) {
+        const led = new THREE.Mesh(geoPodLed, new THREE.MeshBasicMaterial({ color: active ? 0x10b981 : 0x94a3b8 }));
+        led.rotation.x = Math.PI / 2;
+        led.position.y = 0.85 + i * 0.65;
+        g.add(led);
+        leds.push(led);
+      }
+
+      const beamMesh = new THREE.Mesh(
+        geoPodBeam,
+        new THREE.MeshBasicMaterial({
+          color: 0x10b981,
+          transparent: true,
+          opacity: 0,
+          side: THREE.DoubleSide,
+          depthWrite: false
+        })
+      );
+      beamMesh.position.y = 8.2;
+      g.add(beamMesh);
+
+      return { group: g, beamMesh, leds };
+    }
+
+    /* ============================================================
+       BUILD MULTI-FLOOR AGENTS
+       ============================================================ */
+    const textureLoader = new THREE.TextureLoader();
+    let agent3DList = [];
+    const particles3D = [];
+    let buildGeneration = 0;
+    let overflowNotice = "";
+
+    function getAgentsOnFloor(floorNum) {
+      return agent3DList.filter((a) => a.floorNum === floorNum);
+    }
+
+    function viewToFloorNum(viewId) {
+      if (viewId === "floor-1") return 1;
+      if (viewId === "floor-2") return 2;
+      if (viewId === "floor-3") return 3;
+      return 0;
+    }
+
+    function getCurrentFloorNum() {
+      return viewToFloorNum(currentView);
+    }
+
+    function buildMultiFloorContents(rawAgents) {
+      buildGeneration++;
+      const gen = buildGeneration;
+
+      labelsLayer.textContent = "";
+      agent3DList = [];
+      particles3D.length = 0;
+      overflowNotice = "";
+
+      [1, 2, 3].forEach((fNum) => {
+        const fg = floorGroups[fNum];
+        disposeUnsharedTree(fg);
+        while (fg.children.length) fg.remove(fg.children[0]);
+        floorHitboxes[fNum] = [];
+        floorDeskTargets[fNum] = [];
+      });
+
+      const floorSlotCounter = { 1: 0, 2: 0, 3: 0 };
+      const normalized = (rawAgents || []).map(normalizeAgent);
+      const movedAgents = [];
+      let droppedCount = 0;
+
+      normalized.forEach((agData) => {
+        let fNum = agData.requestedFloor;
+        if (floorSlotCounter[fNum] >= MAX_SLOTS_PER_FLOOR) {
+          const openFloor = [1, 2, 3].find((n) => floorSlotCounter[n] < MAX_SLOTS_PER_FLOOR);
+          if (!openFloor) {
+            droppedCount++;
+            return;
+          }
+          movedAgents.push(`${agData.name} (${fNum}F→${openFloor}F)`);
+          fNum = openFloor;
+        }
+
+        const slotIdx = floorSlotCounter[fNum]++;
+        const globalIdx = agent3DList.length;
+        const slot = BASE_SLOTS_3D[slotIdx];
+
+        const { bay, deskTop, highlight } = createWorkstationBay(slot, slotIdx, globalIdx);
+        floorGroups[fNum].add(bay);
+        floorDeskTargets[fNum].push(deskTop);
+
+        const root = new THREE.Group();
+        root.position.set(slot.x, 0, slot.z + 1.15);
+
+        const shadow = new THREE.Mesh(geoAgentShadow, matShadowDisc);
+        shadow.rotation.x = -Math.PI / 2;
+        shadow.position.y = 0.05;
+        root.add(shadow);
+
+        const fallbackTex = createFallbackSpriteTexture(agData.name, slot.hex);
+        const spriteMat = new THREE.MeshBasicMaterial({
+          map: fallbackTex,
+          transparent: true,
+          alphaTest: 0.08,
+          toneMapped: false,
+          side: THREE.DoubleSide
+        });
+        const spriteMesh = new THREE.Mesh(geoAgentPlane, spriteMat);
+        spriteMesh.scale.set(2.4, 3.05, 1);
+        spriteMesh.userData = { aspect: 0.8 };
+        root.add(spriteMesh);
+
+        if (agData.sprite) {
+          textureLoader.load(
+            agData.sprite,
+            (tex) => {
+              if (gen !== buildGeneration) { tex.dispose(); return; }
+              tex.colorSpace = THREE.SRGBColorSpace;
+              spriteMat.map = tex;
+              spriteMat.needsUpdate = true;
+              fallbackTex.dispose();
+              if (tex.image && tex.image.naturalHeight > 0) {
+                const aspect = tex.image.naturalWidth / tex.image.naturalHeight;
+                spriteMesh.userData.aspect = aspect;
+                spriteMesh.scale.set(3.05 * aspect, 3.05, 1);
+              }
+              wakeRenderer(400);
+            },
+            undefined,
+            () => { /* keep fallback canvas avatar */ }
+          );
+        }
+
+        const hitbox = new THREE.Mesh(geoAgentHitbox, matHitbox);
+        hitbox.position.y = 1.55;
+        hitbox.userData = { agentIndex: globalIdx };
+        root.add(hitbox);
+        floorHitboxes[fNum].push(hitbox);
+
+        const packetMesh = new THREE.Mesh(geoPacket, matPacket);
+        packetMesh.position.set(1.05, 1.45, 0.35);
+        packetMesh.visible = false;
+        root.add(packetMesh);
+
+        floorGroups[fNum].add(root);
+
+        const anchor = document.createElement("div");
+        anchor.className = "agent-label-anchor";
+
+        const bubbleEl = document.createElement("div");
+        bubbleEl.className = "speech-bubble mono";
+
+        const progTrackEl = document.createElement("div");
+        progTrackEl.className = "prog-track";
+        const progFillEl = document.createElement("div");
+        progFillEl.className = "prog-fill";
+        progTrackEl.appendChild(progFillEl);
+
+        const nameTagEl = document.createElement("button");
+        nameTagEl.type = "button";
+        nameTagEl.className = "name-tag";
+        const statusDotEl = document.createElement("span");
+        statusDotEl.className = `dot-sm dot-${agData.status}`;
+        nameTagEl.append(statusDotEl, document.createTextNode(agData.name));
+        nameTagEl.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          onUserPickAgent(globalIdx);
+        });
+
+        anchor.append(bubbleEl, progTrackEl, nameTagEl);
+        labelsLayer.appendChild(anchor);
+
+        agent3DList.push({
+          ...agData,
+          floorNum: fNum,
+          slotIdx,
+          floorStepIndex: slotIdx + 1,
+          globalIdx,
+          zone: slot,
+          highlight,
+          root,
+          spriteMesh,
+          shadow,
+          packetMesh,
+          labelEl: anchor,
+          bubbleEl,
+          progTrackEl,
+          progFillEl,
+          nameTagEl,
+          statusDotEl,
+          pipeBtnEl: null,
+          pipeDotEl: null,
+          pipeDurTextNode: null,
+          homeX: slot.x,
+          homeZ: slot.z + 1.15,
+          facingSign: 1,
+          waypoints: [],
+          returnPath: [],
+          carryingPacket: false,
+          simStatus: "pending",
+          progress: 0,
+          walkPhase: 0
+        });
+      });
+
+      const notices = [];
+      if (movedAgents.length > 0) notices.push(`Floor full (max 5/floor) — relocated: ${movedAgents.join(", ")}`);
+      if (droppedCount > 0) notices.push(`${droppedCount} agent(s) exceeded 15-unit campus capacity`);
+      overflowNotice = notices.join(" · ");
+
+      [1, 2, 3].forEach((fNum) => {
+        const occupied = floorSlotCounter[fNum];
+        for (let s = occupied; s < MAX_SLOTS_PER_FLOOR; s++) {
+          floorGroups[fNum].add(createEmptySlotBay(BASE_SLOTS_3D[s]));
+        }
+        const pod = createUplinkPod(occupied > 0);
+        floorGroups[fNum].add(pod.group);
+        floorUplinks[fNum] = { beamMesh: pod.beamMesh, leds: pod.leds, beamLife: 0, active: occupied > 0 };
+      });
+
+      syncCampusBeacons();
+      requestShadowRefresh();
+    }
+
+    /* ============================================================
+       SIMULATION & PER-FLOOR HANDOFF ENGINE
+       ============================================================ */
+    let currentView = "campus";
+    let pendingView = "campus";
+    let systemData = null;
+    let isDemoMode = false;
+    let consecutiveRefreshFailures = 0;
+    let selectedIndex = 0;
+    let autoFollowReplay = false;
+    let speedMultiplier = 1;
+    let globalTime = 0;
+    let firstErrorAgentIdx = -1;
+
+    let sim = {
+      mode: "paused",
+      floorNum: 0,
+      queue: [],
+      stepPos: 0,
+      phase: "work",
+      timer: 0,
+      workDuration: 1.6
+    };
+
+    function resetSimState() {
+      sim = { mode: "paused", floorNum: 0, queue: [], stepPos: 0, phase: "work", timer: 0, workDuration: 1.6 };
+    }
+
+    function spawnParticles3D(floorNum, x, y, z, colorHex, count = 18) {
+      const parent = floorGroups[floorNum];
+      if (!parent) return;
+      const mat = getParticleMat(colorHex);
+      for (let i = 0; i < count; i++) {
+        const m = new THREE.Mesh(geoParticle, mat);
+        m.position.set(x, y, z);
+        const ang = (Math.PI * 2 * i) / count + Math.random() * 0.4;
+        const spd = 2.2 + Math.random() * 3.5;
+        parent.add(m);
+        particles3D.push({
+          parent,
+          mesh: m,
+          vx: Math.cos(ang) * spd,
+          vy: 2.8 + Math.random() * 3.2,
+          vz: Math.sin(ang) * spd,
+          life: 0.75 + Math.random() * 0.4
+        });
+      }
+      wakeRenderer(1200);
+    }
+
+    function buildHandoffPath3D(a, b) {
+      if (a.zone.row === 1 && b.zone.row === 1) {
+        return {
+          go: [
+            { x: a.homeX, z: CORRIDOR_Z },
+            { x: b.homeX, z: CORRIDOR_Z },
+            { x: b.homeX, z: b.homeZ + 1.25 }
+          ],
+          back: [
+            { x: b.homeX, z: CORRIDOR_Z },
+            { x: a.homeX, z: CORRIDOR_Z },
+            { x: a.homeX, z: a.homeZ }
+          ]
+        };
+      }
+      if (a.zone.row === 1 && b.zone.row === 2) {
+        return {
+          go: [
+            { x: a.homeX, z: CORRIDOR_Z },
+            { x: LOWER_AISLE_X, z: CORRIDOR_Z },
+            { x: LOWER_AISLE_X, z: b.homeZ },
+            { x: b.homeX + (b.homeX < LOWER_AISLE_X ? 2.2 : -2.2), z: b.homeZ }
+          ],
+          back: [
+            { x: LOWER_AISLE_X, z: b.homeZ },
+            { x: LOWER_AISLE_X, z: CORRIDOR_Z },
+            { x: a.homeX, z: CORRIDOR_Z },
+            { x: a.homeX, z: a.homeZ }
+          ]
+        };
+      }
+      return {
+        go: [
+          { x: LOWER_AISLE_X, z: a.homeZ },
+          { x: b.homeX - 2.2, z: b.homeZ }
+        ],
+        back: [
+          { x: LOWER_AISLE_X, z: a.homeZ },
+          { x: a.homeX, z: a.homeZ }
+        ]
+      };
+    }
+
+    function showToast(text, isError = false) {
+      document.getElementById("campusHoverPill").classList.remove("visible");
+      const el = document.getElementById("toastPill");
+      el.textContent = text;
+      el.classList.toggle("error", isError);
+      el.classList.add("visible");
+      clearTimeout(el._timer);
+      if (!isError) el._timer = setTimeout(() => el.classList.remove("visible"), 4500);
+    }
+
+    function setAgentBubble(ag, text, isError = false) {
+      ag.bubbleEl.textContent = text;
+      ag.bubbleEl.classList.toggle("error", isError);
+      ag.bubbleEl.classList.toggle("visible", Boolean(text));
+    }
+
+    function formatShortRunTime(isoStr) {
+      const d = new Date(isoStr);
+      if (!isoStr || isNaN(d.getTime())) return "UNKNOWN";
+      return d.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
+    }
+
+    function syncFloorSimStateUI(fNum) {
+      const meta = FLOOR_META[fNum];
+      const fAgents = getAgentsOnFloor(fNum);
+      if (!fAgents.length) {
+        setSimStateUI("VIEW", `${meta.short} · EXPANSION READY`);
+        return;
+      }
+
+      const runStamp = formatShortRunTime(systemData?.last_run);
+      if (sim.floorNum === fNum) {
+        const curAg = sim.queue[sim.stepPos];
+        if (sim.mode === "replay" && curAg) {
+          setSimStateUI(`REPLAY (${runStamp})`, `${curAg.name.toUpperCase()} (${curAg.role})`);
+          return;
+        }
+        if (sim.mode === "halted" && curAg) {
+          setSimStateUI(`REPLAY (${runStamp})`, `HALTED AT ${curAg.name.toUpperCase()}`, "err");
+          showToast(`ERROR AT ${curAg.name.toUpperCase()} (${curAg.role})`, true);
+          return;
+        }
+        if (sim.mode === "idle") {
+          setSimStateUI(`REPLAY (${runStamp})`, "COMPLETE · STANDBY", "ok");
+          return;
+        }
+      }
+      setSimStateUI(meta.short, `STANDBY · ${fAgents.length} AGENTS`);
+    }
+
+    function updatePipelineActiveHighlight() {
+      const activeGlobalIdx = sim.mode === "replay" && sim.queue[sim.stepPos]
+        ? sim.queue[sim.stepPos].globalIdx
+        : -1;
+      agent3DList.forEach((ag, i) => {
+        if (ag.pipeBtnEl) ag.pipeBtnEl.classList.toggle("active-sim", i === activeGlobalIdx);
+      });
+    }
+
+    function resetFloorAgents(floorNum) {
+      getAgentsOnFloor(floorNum).forEach((ag) => {
+        ag.root.position.set(ag.homeX, 0, ag.homeZ);
+        ag.waypoints = [];
+        ag.carryingPacket = false;
+        ag.packetMesh.visible = false;
+        ag.simStatus = "pending";
+        ag.progress = 0;
+        ag.progTrackEl.classList.remove("visible");
+        setAgentBubble(ag, "");
+      });
+      if (floorUplinks[floorNum]) floorUplinks[floorNum].beamLife = 0;
+      for (let i = particles3D.length - 1; i >= 0; i--) {
+        if (particles3D[i].parent === floorGroups[floorNum]) {
+          particles3D[i].parent.remove(particles3D[i].mesh);
+          particles3D.splice(i, 1);
+        }
+      }
+    }
+
+    function startReplayOnFloor(floorNum) {
+      const queue = getAgentsOnFloor(floorNum);
+      if (!queue.length) return;
+
+      document.getElementById("toastPill").classList.remove("visible");
+      resetFloorAgents(floorNum);
+
+      sim.mode = "replay";
+      sim.floorNum = floorNum;
+      sim.queue = queue;
+      sim.stepPos = 0;
+      sim.phase = "work";
+      sim.timer = 0;
+      beginAgentWork(0);
+      wakeRenderer(2000);
+    }
+
+    function beginAgentWork(stepPos) {
+      const ag = sim.queue[stepPos];
+      if (!ag) return;
+      sim.stepPos = stepPos;
+      sim.phase = "work";
+      sim.timer = 0;
+      sim.workDuration = Math.min(2.1, Math.max(1.1, 0.85 + (ag.duration_sec ?? 2) * 0.14));
+      ag.simStatus = "working";
+      ag.progress = 0;
+      ag.progTrackEl.classList.add("visible");
+      setAgentBubble(ag, ag.zone.defaultWork);
+
+      if (getCurrentFloorNum() === sim.floorNum) syncFloorSimStateUI(sim.floorNum);
+      updatePipelineActiveHighlight();
+
+      if (autoFollowReplay) selectAgent(ag.globalIdx);
+    }
+
+    const _camRight = new THREE.Vector3();
+
+    function moveAgent3D(ag, dt, speed = 8.6) {
+      if (!ag.waypoints.length) return true;
+      const t = ag.waypoints[0];
+      const dx = t.x - ag.root.position.x;
+      const dz = t.z - ag.root.position.z;
+      const dist = Math.hypot(dx, dz);
+
+      _camRight.setFromMatrixColumn(camera.matrixWorld, 0);
+      const moveDot = dx * _camRight.x + dz * _camRight.z;
+      if (Math.abs(moveDot) > 0.05) ag.facingSign = moveDot > 0 ? 1 : -1;
+
+      const step = speed * dt;
+      if (dist <= step) {
+        ag.root.position.x = t.x;
+        ag.root.position.z = t.z;
+        ag.waypoints.shift();
+        return ag.waypoints.length === 0;
+      } else {
+        ag.root.position.x += (dx / dist) * step;
+        ag.root.position.z += (dz / dist) * step;
+        ag.walkPhase += dt * 15;
+        return false;
+      }
+    }
+
+    function updateSimulation(dt) {
+      globalTime += dt;
+
+      for (let i = particles3D.length - 1; i >= 0; i--) {
+        const p = particles3D[i];
+        p.mesh.position.x += p.vx * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += p.vz * dt;
+        p.vy -= 9.5 * dt;
+        p.life -= dt;
+        p.mesh.scale.setScalar(Math.max(0.01, p.life));
+        if (p.life <= 0) {
+          p.parent.remove(p.mesh);
+          particles3D.splice(i, 1);
+        }
+      }
+
+      const curFloor = getCurrentFloorNum();
+      if (curFloor && floorUplinks[curFloor]) {
+        const up = floorUplinks[curFloor];
+        if (up.beamLife > 0) up.beamLife = Math.max(0, up.beamLife - dt * 0.65);
+        up.beamMesh.material.opacity = Math.min(0.42, up.beamLife * 0.35);
+        if (up.active) {
+          up.leds.forEach((led, idx) => {
+            const on = Math.sin(globalTime * 4.5 + idx * 1.1) > 0;
+            led.material.color.setHex(on ? 0x10b981 : 0x6ee7b7);
+          });
+        }
+      }
+
+      if (curFloor === 0 || curFloor !== sim.floorNum) return;
+
+      if (sim.mode !== "replay") {
+        sim.queue.forEach((ag) => {
+          if (ag.waypoints.length > 0) {
+            const done = moveAgent3D(ag, dt, 7.6);
+            if (done) { ag.facingSign = 1; setAgentBubble(ag, ""); }
+          }
+        });
+        return;
+      }
+
+      const ag = sim.queue[sim.stepPos];
+      if (!ag) return;
+
+      if (sim.phase === "work") {
+        sim.timer += dt;
+        ag.progress = Math.min(1, sim.timer / sim.workDuration);
+        ag.progFillEl.style.width = `${ag.progress * 100}%`;
+
+        if (sim.timer >= sim.workDuration) {
+          ag.progTrackEl.classList.remove("visible");
+
+          if (ag.status === "error") {
+            ag.simStatus = "error";
+            setAgentBubble(ag, "ERROR DETECTED!", true);
+            spawnParticles3D(sim.floorNum, ag.root.position.x, 2.2, ag.root.position.z, 0xef4444, 22);
+            for (let k = sim.stepPos + 1; k < sim.queue.length; k++) sim.queue[k].simStatus = "skipped";
+            sim.mode = "halted";
+            updatePipelineActiveHighlight();
+            syncFloorSimStateUI(sim.floorNum);
+            return;
+          }
+
+          ag.simStatus = "done";
+          ag.carryingPacket = true;
+          ag.packetMesh.visible = true;
+
+          if (sim.stepPos < sim.queue.length - 1) {
+            const nextAg = sim.queue[sim.stepPos + 1];
+            const route = buildHandoffPath3D(ag, nextAg);
+            setAgentBubble(ag, `Delivering to ${nextAg.name} →`);
+            ag.waypoints = route.go;
+            ag.returnPath = route.back;
+            sim.phase = "handoff";
+          } else {
+            const targetChannel = getDispatchTarget(sim.floorNum);
+            setAgentBubble(ag, `Dispatching to ${targetChannel}...`);
+            ag.waypoints = [{ x: UPLINK_POS.standX, z: UPLINK_POS.standZ }];
+            sim.phase = "dispatch";
+          }
+        }
+      } else if (sim.phase === "handoff") {
+        const arrived = moveAgent3D(ag, dt, 9.2);
+        if (arrived) {
+          const nextPos = sim.stepPos + 1;
+          const nextAg = sim.queue[nextPos];
+          ag.carryingPacket = false;
+          ag.packetMesh.visible = false;
+          setAgentBubble(ag, "");
+          spawnParticles3D(sim.floorNum, nextAg.root.position.x, 2.2, nextAg.root.position.z, nextAg.zone.accent, 18);
+          ag.waypoints = ag.returnPath;
+          beginAgentWork(nextPos);
+          return;
+        }
+      } else if (sim.phase === "dispatch") {
+        const arrived = moveAgent3D(ag, dt, 8.2);
+        if (arrived) {
+          const targetChannel = getDispatchTarget(sim.floorNum);
+          ag.carryingPacket = false;
+          ag.packetMesh.visible = false;
+          setAgentBubble(ag, "Replayed ✓");
+          if (floorUplinks[sim.floorNum]) floorUplinks[sim.floorNum].beamLife = 2.2;
+          spawnParticles3D(sim.floorNum, UPLINK_POS.x, 2.6, UPLINK_POS.z, 0x10b981, 28);
+          sim.mode = "idle";
+          updatePipelineActiveHighlight();
+          syncFloorSimStateUI(sim.floorNum);
+          showToast(`REPLAY COMPLETE · LAST DISPATCH TO ${targetChannel.toUpperCase()}`);
+          ag.waypoints = [{ x: ag.homeX, z: ag.homeZ }];
+        }
+      }
+
+      sim.queue.forEach((other, i) => {
+        if (i !== sim.stepPos && other.waypoints.length > 0) {
+          const home = moveAgent3D(other, dt, 8.0);
+          if (home) other.facingSign = 1;
+        }
+      });
+    }
+
+    const _projVec = new THREE.Vector3();
+
+    function updateAgentBillboardsAndLabels() {
+      const curFloor = getCurrentFloorNum();
+      const w = stageWrap.clientWidth;
+      const h = stageWrap.clientHeight;
+
+      agent3DList.forEach((ag, idx) => {
+        if (curFloor !== ag.floorNum || !w || !h) {
+          ag.labelEl.style.visibility = "hidden";
+          return;
+        }
+
+        const isWalking = ag.waypoints.length > 0;
+        const hop = isWalking ? Math.abs(Math.sin(ag.walkPhase)) * 0.36 : 0;
+        const tilt = isWalking ? Math.sin(ag.walkPhase) * 0.065 : 0;
+        const breath = !isWalking ? Math.sin(globalTime * 2.6 + idx) * 0.038 : 0;
+
+        const camAngle = Math.atan2(
+          camera.position.x - ag.root.position.x,
+          camera.position.z - ag.root.position.z
+        );
+        ag.root.rotation.y = camAngle;
+
+        const aspect = ag.spriteMesh.userData.aspect || 0.8;
+        const drawH = 3.05 + breath;
+        ag.spriteMesh.scale.set(drawH * aspect * ag.facingSign, drawH, 1);
+        ag.spriteMesh.position.y = hop;
+        ag.spriteMesh.rotation.z = tilt;
+
+        ag.shadow.scale.setScalar(1 - hop * 0.35);
+
+        if (ag.carryingPacket) {
+          ag.packetMesh.position.x = 1.08 * ag.facingSign;
+          ag.packetMesh.position.y = 1.45 + Math.sin(globalTime * 8) * 0.14 + hop;
+          ag.packetMesh.rotation.y += 0.05;
+        }
+
+        if (ag.highlight) {
+          const isSel = idx === selectedIndex;
+          const isWork = ag.simStatus === "working";
+          const isErr = ag.simStatus === "error" || ag.status === "error";
+          ag.highlight.border.material.color.setHex(
+            isErr ? 0xef4444 : isWork ? 0x0071e3 : isSel ? 0x1d1d1f : 0xcbd5e1
+          );
+          ag.highlight.mat.opacity = isSel || isWork || isErr ? 0.88 : 0.56;
+        }
+
+        _projVec.set(ag.root.position.x, 3.22 + hop, ag.root.position.z);
+        _projVec.project(camera);
+
+        if (_projVec.z >= 1 || _projVec.z < -1) {
+          ag.labelEl.style.visibility = "hidden";
+        } else {
+          const sx = (_projVec.x * 0.5 + 0.5) * w;
+          const sy = (-_projVec.y * 0.5 + 0.5) * h;
+          ag.labelEl.style.visibility = "visible";
+          ag.labelEl.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -100%)`;
+        }
+        ag.nameTagEl.classList.toggle("selected", idx === selectedIndex);
+      });
+    }
+
+    /* ============================================================
+       CAMERA PRESETS, FADE TRANSITIONS & VIEW SYNC
+       ============================================================ */
+    let camLerp = null;
+    let viewFadeTimer = null;
+    let pendingSwitchOpts = null;
+    let lastFitAspect = 0;
+    let lastCameraPreset = { basePos: [0, 44, 72], target: [0, 1, 1], endAutoSpin: true };
+    let userManuallyMovedCamera = false;
+
+    controls.addEventListener("start", () => {
+      camLerp = null;
+      userManuallyMovedCamera = true;
+      wakeRenderer(1200);
+      if (controls.autoRotate) setAutoRotate(false);
+    });
+
+    function animateCameraTo(basePos, target, endAutoSpin = false, immediate = false) {
+      lastCameraPreset = { basePos: [...basePos], target: [...target], endAutoSpin };
+      userManuallyMovedCamera = false;
+      lastFitAspect = camera.aspect || REF_ASPECT;
+
+      const fitted = fitPos(basePos, target);
+      const dist = new THREE.Vector3(...fitted).distanceTo(new THREE.Vector3(...target));
+
+      controls.maxDistance = Math.max(145, dist * 1.25);
+      scene.fog.near = Math.max(115, dist * 1.15);
+      scene.fog.far = Math.max(260, dist * 2.35);
+
+      if (immediate) {
+        camLerp = null;
+        camera.position.set(...fitted);
+        controls.target.set(...target);
+        setAutoRotate(endAutoSpin);
+        controls.update();
+      } else {
+        controls.autoRotate = false;
+        document.getElementById("autoSpinBtn").classList.toggle("active", endAutoSpin);
+        camLerp = {
+          toPos: new THREE.Vector3(...fitted),
+          toTarget: new THREE.Vector3(...target),
+          endAutoSpin,
+          elapsed: 0
+        };
+      }
+      wakeRenderer(1800);
+    }
+
+    function updateReopenTabLabel() {
+      const btn = document.getElementById("reopenDrawerBtn");
+      const curFloor = getCurrentFloorNum();
+      const ag = agent3DList[selectedIndex];
+      if (isMobileViewport() && curFloor > 0 && ag && ag.floorNum === curFloor) {
+        btn.textContent = `${ag.name} · INSPECT`;
+      } else {
+        btn.textContent = "INSPECTOR";
+      }
+    }
+
+    function updateFollowToggleUI() {
+      const btn = document.getElementById("followToggleBtn");
+      const show = getCurrentFloorNum() > 0 && getAgentsOnFloor(getCurrentFloorNum()).length > 0;
+      btn.style.display = show ? "inline-flex" : "none";
+      document.getElementById("inspectorMetaBadge").style.display = show ? "none" : "inline";
+      btn.classList.toggle("auto", autoFollowReplay);
+      btn.textContent = autoFollowReplay ? "◎ AUTO" : "🔒 LOCKED";
+    }
+
+    function updateElevatorButtons() {
+      document.querySelectorAll(".elev-btn[data-view]").forEach((btn) => {
+        btn.classList.toggle("active", btn.dataset.view === pendingView);
+      });
+      [1, 2, 3].forEach((fNum) => {
+        const dot = document.getElementById(`elevDot${fNum}`);
+        if (!dot) return;
+        const fAgents = getAgentsOnFloor(fNum);
+        const hasErr = fAgents.some((a) => a.status === "error");
+        dot.classList.toggle("visible", fAgents.length > 0);
+        dot.classList.toggle("err", hasErr);
+      });
+
+      const idx = FLOOR_ORDER.indexOf(pendingView);
+      document.getElementById("floorUpBtn").disabled = idx === FLOOR_ORDER.length - 1;
+      document.getElementById("floorDownBtn").disabled = pendingView === "campus";
+    }
+
+    function syncCurrentViewState({ moveCamera = false, immediateCam = false, allowStartReplay = false, preferredAgentIdx = null } = {}) {
+      document.getElementById("campusHoverPill").classList.remove("visible");
+      document.getElementById("toastPill").classList.remove("visible");
+      updateElevatorButtons();
+
+      ["panelCampus", "panelAgent", "panelExpansion"].forEach((id) => {
+        document.getElementById(id).classList.remove("active");
+      });
+
+      if (currentView === "campus") {
+        campusGroup.visible = true;
+        interiorGroup.visible = false;
+        document.getElementById("panelCampus").classList.add("active");
+        document.getElementById("hudHeaderTitle").textContent = "CAMPUS DIRECTORY";
+        document.getElementById("inspectorMetaBadge").textContent = "3D HQ";
+        setSimStateUI("VIEW", "APPLE PARK HQ");
+        if (moveCamera) animateCameraTo([0, 44, 72], [0, 1, 1], true, immediateCam);
+      } else {
+        const fNum = getCurrentFloorNum();
+        const meta = FLOOR_META[fNum];
+        const floorAgents = getAgentsOnFloor(fNum);
+
+        campusGroup.visible = false;
+        interiorGroup.visible = true;
+        [1, 2, 3].forEach((n) => { floorGroups[n].visible = n === fNum; });
+
+        floorSignMat.map = floorSignTex[currentView];
+        floorSignMat.needsUpdate = true;
+
+        if (floorAgents.length > 0) {
+          document.getElementById("panelAgent").classList.add("active");
+          document.getElementById("hudHeaderTitle").textContent = "AGENT INSPECTOR";
+
+          if (preferredAgentIdx !== null && agent3DList[preferredAgentIdx]?.floorNum === fNum) {
+            selectAgent(preferredAgentIdx);
+          } else if (!agent3DList[selectedIndex] || agent3DList[selectedIndex].floorNum !== fNum) {
+            const errOnFloor = floorAgents.find((a) => a.status === "error");
+            selectAgent((errOnFloor || floorAgents[0]).globalIdx);
+          } else {
+            selectAgent(selectedIndex);
+          }
+
+          if (moveCamera) animateCameraTo([0, 20, 27], [0, 0.4, 0.4], false, immediateCam);
+          if (allowStartReplay && (sim.floorNum !== fNum || sim.mode === "paused" || sim.mode === "idle")) {
+            startReplayOnFloor(fNum);
+          } else {
+            syncFloorSimStateUI(fNum);
+          }
+        } else {
+          document.getElementById("panelExpansion").classList.add("active");
+          document.getElementById("hudHeaderTitle").textContent = `${meta.short} // READY`;
+          document.getElementById("inspectorMetaBadge").textContent = "0 / 5 SLOTS";
+          document.getElementById("expFloorName").textContent = meta.title;
+          document.getElementById("expFloorSub").textContent = meta.sign;
+          document.getElementById("expWorkstations").textContent = "5 READY";
+          document.getElementById("expOccupied").textContent = "0 UNITS";
+          syncFloorSimStateUI(fNum);
+          if (moveCamera) animateCameraTo([15, 19, 25], [0, 0.4, 0], false, immediateCam);
+        }
+      }
+
+      updateFollowToggleUI();
+      updateReopenTabLabel();
+      requestShadowRefresh();
+      wakeRenderer(1200);
+    }
+
+    function switchView(viewId, { allowStartReplay = true, preferredAgentIdx = null, afterSwitch = null, cameraOverride = null } = {}) {
+      if (viewId === currentView && viewFadeTimer) {
+        clearTimeout(viewFadeTimer);
+        viewFadeTimer = null;
+        pendingView = currentView;
+        pendingSwitchOpts = null;
+        updateElevatorButtons();
+        stageFadeEl.classList.remove("active");
+        if (preferredAgentIdx !== null) selectAgent(preferredAgentIdx);
+        if (afterSwitch) afterSwitch();
+        return;
+      }
+
+      if (pendingView === viewId && currentView === viewId && !viewFadeTimer) {
+        if (preferredAgentIdx !== null) selectAgent(preferredAgentIdx);
+        if (afterSwitch) afterSwitch();
+        return;
+      }
+
+      pendingView = viewId;
+      pendingSwitchOpts = { allowStartReplay, preferredAgentIdx, afterSwitch, cameraOverride };
+      updateElevatorButtons();
+
+      clearTimeout(viewFadeTimer);
+      stageFadeEl.classList.add("active");
+
+      viewFadeTimer = setTimeout(() => {
+        viewFadeTimer = null;
+        currentView = pendingView;
+        const opts = pendingSwitchOpts || {};
+        pendingSwitchOpts = null;
+
+        syncCurrentViewState({
+          moveCamera: !opts.cameraOverride,
+          immediateCam: true,
+          allowStartReplay: opts.allowStartReplay ?? true,
+          preferredAgentIdx: opts.preferredAgentIdx ?? null
+        });
+        if (opts.cameraOverride) opts.cameraOverride();
+        if (opts.afterSwitch) opts.afterSwitch();
+        requestAnimationFrame(() => stageFadeEl.classList.remove("active"));
+      }, 145);
+    }
+
+    /* ============================================================
+       HEALTH EVALUATION & SEVERITY-ORDERED BANNERS
+       ============================================================ */
+    function evaluateOverallHealth() {
+      if (isDemoMode) {
+        firstErrorAgentIdx = -1;
+        return { cls: "neutral", label: "DEMO DATA", banner: "", isError: false };
+      }
+
+      const errAg = agent3DList.find((a) => a.status === "error");
+      firstErrorAgentIdx = errAg ? errAg.globalIdx : -1;
+
+      const rawStatus = String(systemData?.overall_status || "unknown").toLowerCase();
+      const d = new Date(systemData?.last_run);
+      const hasValidDate = Boolean(systemData?.last_run) && !isNaN(d.getTime());
+      const ageHours = hasValidDate ? (Date.now() - d.getTime()) / 3600000 : NaN;
+
+      if (rawStatus === "failed" || errAg) {
+        return {
+          cls: "failed clickable",
+          label: errAg ? `FAILED · ${errAg.name.toUpperCase()}` : "FAILED",
+          banner: errAg ? `PIPELINE ERROR: ${errAg.name} (${errAg.role}) failed on Floor 0${errAg.floorNum}. Click status pill to inspect.` : "PIPELINE FAILED on latest run.",
+          isError: true
+        };
+      }
+      if (rawStatus === "running" || agent3DList.some((a) => a.status === "running")) {
+        return { cls: "running", label: "RUNNING", banner: "", isError: false };
+      }
+      if (rawStatus === "degraded") {
+        return { cls: "warning", label: "DEGRADED", banner: "Pipeline reported degraded health on latest run.", isError: false };
+      }
+      if (!hasValidDate) {
+        return {
+          cls: "warning",
+          label: "UNKNOWN TIME",
+          banner: "WARNING: Missing or unparseable last_run timestamp in status.json.",
+          isError: false
+        };
+      }
+      if (ageHours > STALE_THRESHOLD_HOURS) {
+        const hrs = Math.floor(ageHours);
+        return {
+          cls: "warning",
+          label: `STALE (${hrs}H)`,
+          banner: `STALE TELEMETRY: Last run was ${hrs} hours ago — check GitHub Actions schedule.`,
+          isError: false
+        };
+      }
+      if (rawStatus === "operational") {
+        return { cls: "operational", label: "OPERATIONAL", banner: "", isError: false };
+      }
+      return { cls: "neutral", label: rawStatus.toUpperCase(), banner: "", isError: false };
+    }
+
+    function formatLastRun(isoStr) {
+      const d = new Date(isoStr);
+      if (!isoStr || isNaN(d.getTime())) return "unknown";
+      const diffMin = Math.max(0, Math.floor((Date.now() - d.getTime()) / 60000));
+      const rel = diffMin < 1 ? "just now" : diffMin < 60 ? `${diffMin}m ago` : diffMin < 1440 ? `${Math.floor(diffMin / 60)}h ago` : `${Math.floor(diffMin / 1440)}d ago`;
+      const dateStr = d.toLocaleString("en-GB", { day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+      return `${dateStr} (${rel})`;
+    }
+
+    let lastHealthRenderKey = "";
+
+    function renderHealthOnly(force = false) {
+      if (!systemData) return;
+
+      const health = evaluateOverallHealth();
+      const formattedTime = formatLastRun(systemData.last_run);
+      const formattedDur = formatDuration(systemData.total_duration_sec);
+
+      // Strict severity order: Context Lost -> Pipeline Failed -> Demo Mode -> Refresh Failed -> Stale/Degraded -> Overflow
+      let bannerMsg = "";
+      let bannerAmber = false;
+      if (isContextLost) {
+        bannerMsg = "3D GPU context paused by browser — restoring automatically...";
+        bannerAmber = true;
+      } else if (health.isError) {
+        bannerMsg = health.banner;
+        bannerAmber = false;
+      } else if (isDemoMode) {
+        bannerMsg = "DEMO MODE: Could not load ./status.json. Start server: python3 -m http.server 8000 --directory docs";
+        bannerAmber = true;
+      } else if (consecutiveRefreshFailures >= 2) {
+        bannerMsg = `REFRESH FAILED · showing cached data from ${formatShortRunTime(systemData.last_run)}`;
+        bannerAmber = true;
+      } else if (health.banner) {
+        bannerMsg = health.banner;
+        bannerAmber = true;
+      } else if (overflowNotice) {
+        bannerMsg = overflowNotice;
+        bannerAmber = true;
+      }
+
+      const renderKey = [health.cls, health.label, formattedTime, formattedDur, bannerMsg, bannerAmber].join("|");
+      if (!force && renderKey === lastHealthRenderKey) return;
+      lastHealthRenderKey = renderKey;
+
+      const badge = document.getElementById("overallBadge");
+      badge.className = `status-pill mono ${health.cls}`;
+      badge.tabIndex = firstErrorAgentIdx >= 0 ? 0 : -1;
+      document.getElementById("overallText").textContent = health.label;
+
+      const lastRunEl = document.getElementById("lastRunMeta");
+      lastRunEl.textContent = "";
+      lastRunEl.append("Last run: ");
+      const s1 = document.createElement("strong");
+      s1.textContent = formattedTime;
+      const s2 = document.createElement("strong");
+      s2.textContent = formattedDur;
+      lastRunEl.append(s1, " · ", s2);
+
+      const footerEl = document.getElementById("drawerFooterMeta");
+      footerEl.textContent = "";
+      const leftSpan = document.createElement("span");
+      leftSpan.append("Last run: ");
+      const fs1 = document.createElement("strong");
+      fs1.textContent = formattedTime;
+      leftSpan.appendChild(fs1);
+      const rightStrong = document.createElement("strong");
+      rightStrong.textContent = formattedDur;
+      footerEl.append(leftSpan, rightStrong);
+
+      showBanner(bannerMsg, bannerAmber);
+    }
+
+    function renderDirectoryPanel() {
+      const activeFloors = [1, 2, 3].filter((n) => getAgentsOnFloor(n).length > 0).length;
+      document.getElementById("dirActiveFloors").textContent = `${activeFloors} / 3`;
+      document.getElementById("dirOnlineAgents").textContent = `${agent3DList.length} UNITS`;
+
+      const listEl = document.getElementById("directoryFloorList");
+      listEl.textContent = "";
+
+      [1, 2, 3].forEach((fNum) => {
+        const meta = FLOOR_META[fNum];
+        const fAgents = getAgentsOnFloor(fNum);
+        const errCount = fAgents.filter((a) => a.status === "error").length;
+
+        const btn = document.createElement("button");
+        btn.className = "dir-floor-btn";
+        btn.addEventListener("click", () => switchView(meta.id));
+
+        const top = document.createElement("div");
+        top.className = "dir-floor-top mono";
+        const leftLbl = document.createElement("span");
+        leftLbl.textContent = fAgents.length ? `${meta.short} · ACTIVE` : `${meta.short} · EXPANSION`;
+        const rightLbl = document.createElement("span");
+        if (errCount > 0) {
+          rightLbl.textContent = `● ${errCount} ERROR`;
+          rightLbl.style.color = "#dc2626";
+        } else if (fAgents.length) {
+          rightLbl.textContent = `● ${fAgents.length} AGENTS`;
+          rightLbl.style.color = "#059669";
+        } else {
+          rightLbl.textContent = "0 / 5 SLOTS";
+          rightLbl.style.color = "var(--muted)";
+        }
+        top.append(leftLbl, rightLbl);
+
+        const title = document.createElement("div");
+        title.className = "dir-floor-title";
+        title.textContent = meta.title;
+
+        const desc = document.createElement("div");
+        desc.className = "dir-floor-desc";
+        desc.textContent = fAgents.length
+          ? `${fAgents.map((a) => a.name).join(", ")} — ${errCount ? "Error detected on last run." : "Workflow configured."}`
+          : meta.emptyDesc;
+
+        btn.append(top, title, desc);
+        listEl.appendChild(btn);
+      });
+    }
+
+    function renderStaticMetaUI() {
+      const logsLink = document.getElementById("logsLink");
+      const safeUrl = sanitizeRunUrl(systemData.run_url);
+      if (safeUrl) {
+        logsLink.href = safeUrl;
+        logsLink.classList.remove("disabled-link");
+      } else {
+        logsLink.href = "#";
+        logsLink.classList.add("disabled-link");
+      }
+
+      const tickersWrap = document.getElementById("tickersWrap");
+      tickersWrap.textContent = "";
+      const tLbl = document.createElement("span");
+      tLbl.style.color = "var(--muted)";
+      tLbl.style.fontWeight = "700";
+      tLbl.textContent = "TICKERS";
+      tickersWrap.appendChild(tLbl);
+      (systemData.tickers || []).forEach((t) => {
+        const chip = document.createElement("span");
+        chip.className = "ticker-chip";
+        chip.textContent = String(t);
+        tickersWrap.appendChild(chip);
+      });
+    }
+
+    function syncBottomDockHeightVar() {
+      const h = stageBottomBar ? stageBottomBar.offsetHeight : 120;
+      if (h > 0) stageWrap.style.setProperty("--bottom-dock-h", `${h}px`);
+    }
+
+    function renderPipelineStripFull() {
+      const strip = document.getElementById("pipelineStrip");
+      const prevScroll = strip.scrollLeft;
+      strip.textContent = "";
+
+      agent3DList.forEach((ag, i) => {
+        const btn = document.createElement("button");
+        btn.className = "pipe-node"
+          + (i === selectedIndex ? " selected" : "")
+          + (ag.status === "error" ? " has-error" : "");
+
+        const top = document.createElement("div");
+        top.className = "pipe-top mono";
+        const stepSpan = document.createElement("span");
+        stepSpan.textContent = `${ag.step} · ${ag.floorNum}F`;
+        const durWrap = document.createElement("span");
+        const dot = document.createElement("span");
+        dot.className = `dot-sm dot-${ag.status}`;
+        const durText = document.createTextNode(` ${formatDuration(ag.duration_sec)}`);
+        durWrap.append(dot, durText);
+        top.append(stepSpan, durWrap);
+
+        const nameDiv = document.createElement("div");
+        nameDiv.className = "pipe-name";
+        nameDiv.textContent = ag.name;
+
+        const roleDiv = document.createElement("div");
+        roleDiv.className = "pipe-role mono";
+        roleDiv.textContent = ag.role;
+
+        btn.append(top, nameDiv, roleDiv);
+        btn.addEventListener("click", () => onUserPickAgent(i));
+        strip.appendChild(btn);
+
+        ag.pipeBtnEl = btn;
+        ag.pipeDotEl = dot;
+        ag.pipeDurTextNode = durText;
+      });
+
+      strip.scrollLeft = prevScroll;
+      updatePipelineActiveHighlight();
+      syncBottomDockHeightVar();
+    }
+
+    function updatePipelineStripInPlace() {
+      agent3DList.forEach((ag) => {
+        if (!ag.pipeBtnEl) return;
+        ag.pipeBtnEl.classList.toggle("has-error", ag.status === "error");
+        ag.pipeDotEl.className = `dot-sm dot-${ag.status}`;
+        ag.pipeDurTextNode.textContent = ` ${formatDuration(ag.duration_sec)}`;
+      });
+      updatePipelineActiveHighlight();
+    }
+
+    function renderAllUI({ rebuildStrip = true } = {}) {
+      renderHealthOnly(true);
+      renderStaticMetaUI();
+      if (rebuildStrip) renderPipelineStripFull();
+      else updatePipelineStripInPlace();
+      renderDirectoryPanel();
+      updateElevatorButtons();
+    }
+
+    function onUserPickAgent(idx, { openDesktopDrawer = true } = {}) {
+      const ag = agent3DList[idx];
+      if (!ag) return;
+      const targetView = FLOOR_META[ag.floorNum].id;
+
+      autoFollowReplay = false;
+      updateFollowToggleUI();
+
+      const finishPick = () => {
+        autoFollowReplay = false;
+        updateFollowToggleUI();
+        selectAgent(idx);
+        if (openDesktopDrawer && !isMobileViewport()) setDrawerOpen(true);
+      };
+
+      if (pendingView !== targetView || currentView !== targetView) {
+        switchView(targetView, {
+          allowStartReplay: true,
+          preferredAgentIdx: idx,
+          afterSwitch: finishPick
+        });
+      } else {
+        finishPick();
+      }
+    }
+
+    function selectAgent(idx) {
+      if (!agent3DList[idx]) return;
+      selectedIndex = idx;
+      const ag = agent3DList[idx];
+      const floorCount = getAgentsOnFloor(ag.floorNum).length;
+
+      agent3DList.forEach((a, i) => {
+        if (a.pipeBtnEl) a.pipeBtnEl.classList.toggle("selected", i === idx);
+      });
+
+      const imgEl = document.getElementById("inspPortrait");
+      const fallbackSvg = createFallbackPortraitSvg(ag.name, ag.role, ag.zone.hex);
+      const targetSrc = (!ag.portrait || failedPortraitUrls.has(ag.portrait)) ? fallbackSvg : ag.portrait;
+
+      if (imgEl.dataset.currentSrc !== targetSrc) {
+        imgEl.dataset.currentSrc = targetSrc;
+        if (targetSrc === fallbackSvg) {
+          imgEl.onerror = null;
+          imgEl.src = fallbackSvg;
+        } else {
+          imgEl.onerror = () => {
+            failedPortraitUrls.add(targetSrc);
+            imgEl.onerror = null;
+            imgEl.dataset.currentSrc = fallbackSvg;
+            imgEl.src = fallbackSvg;
+          };
+          imgEl.src = targetSrc;
+        }
+      }
+
+      document.getElementById("inspRole").textContent = `${ag.step} // ${ag.role} · ${ag.floorNum}F`;
+      document.getElementById("inspName").textContent = ag.name;
+      document.getElementById("inspDuration").textContent = formatDuration(ag.duration_sec);
+      document.getElementById("inspStep").textContent =
+        `${String(ag.floorStepIndex).padStart(2, "0")} / ${String(floorCount).padStart(2, "0")} (${ag.floorNum}F)`;
+      document.getElementById("inspSummary").textContent = ag.summary;
+
+      const pill = document.getElementById("inspStatusPill");
+      const dot = document.getElementById("inspStatusDot");
+      const txt = document.getElementById("inspStatusText");
+      pill.className = `status-pill mono ${ag.status === "error" ? "failed" : ag.status === "running" ? "running" : ag.status === "skipped" ? "neutral" : "operational"}`;
+      dot.className = `dot-sm dot-${ag.status}`;
+      txt.textContent = ag.status.toUpperCase();
+
+      updateReopenTabLabel();
+      wakeRenderer(300);
+    }
+
+    /* ============================================================
+       UI EVENT BINDINGS
+       ============================================================ */
+    const workspaceEl = document.getElementById("workspace");
+    const toggleDrawerBtn = document.getElementById("toggleDrawerBtn");
+    const resizerEl = document.getElementById("drawerResizer");
+
+    function setDrawerOpen(open) {
+      workspaceEl.classList.toggle("drawer-collapsed", !open);
+      toggleDrawerBtn.classList.toggle("active-toggle", open);
+      handleResize();
+    }
+
+    toggleDrawerBtn.addEventListener("click", () => setDrawerOpen(workspaceEl.classList.contains("drawer-collapsed")));
+    document.getElementById("collapseDrawerBtn").addEventListener("click", () => setDrawerOpen(false));
+    document.getElementById("reopenDrawerBtn").addEventListener("click", () => setDrawerOpen(true));
+    document.getElementById("drawerBackdrop").addEventListener("click", () => setDrawerOpen(false));
+
+    document.getElementById("overallBadge").addEventListener("click", () => {
+      if (firstErrorAgentIdx >= 0) {
+        onUserPickAgent(firstErrorAgentIdx);
+        setDrawerOpen(true);
+      }
+    });
+
+    document.getElementById("followToggleBtn").addEventListener("click", () => {
+      autoFollowReplay = !autoFollowReplay;
+      updateFollowToggleUI();
+      if (autoFollowReplay && sim.mode === "replay" && sim.queue[sim.stepPos]) {
+        selectAgent(sim.queue[sim.stepPos].globalIdx);
+      }
+    });
+
+    let isDraggingDrawer = false;
+    resizerEl.addEventListener("pointerdown", (e) => {
+      isDraggingDrawer = true;
+      resizerEl.classList.add("dragging");
+      resizerEl.setPointerCapture(e.pointerId);
+    });
+    window.addEventListener("pointermove", (e) => {
+      if (!isDraggingDrawer) return;
+      const newWidth = Math.min(500, Math.max(260, window.innerWidth - e.clientX));
+      document.documentElement.style.setProperty("--inspector-w", `${newWidth}px`);
+      handleResize();
+    });
+    window.addEventListener("pointerup", () => {
+      if (!isDraggingDrawer) return;
+      isDraggingDrawer = false;
+      resizerEl.classList.remove("dragging");
+      maybeRefitCameraForAspect(false);
+    });
+
+    document.getElementById("floorUpBtn").addEventListener("click", () => {
+      if (pendingView === "campus") { switchView("floor-1"); return; }
+      const idx = FLOOR_ORDER.indexOf(pendingView);
+      if (idx >= 0 && idx < FLOOR_ORDER.length - 1) switchView(FLOOR_ORDER[idx + 1]);
+    });
+
+    document.getElementById("floorDownBtn").addEventListener("click", () => {
+      const idx = FLOOR_ORDER.indexOf(pendingView);
+      if (idx > 0) switchView(FLOOR_ORDER[idx - 1]);
+      else if (idx === 0) switchView("campus");
+    });
+
+    document.querySelectorAll(".elev-btn[data-view]").forEach((btn) => {
+      btn.addEventListener("click", () => switchView(btn.dataset.view));
+    });
+    document.querySelectorAll("[data-jump]").forEach((btn) => {
+      btn.addEventListener("click", () => switchView(btn.dataset.jump));
+    });
+
+    document.getElementById("replayBtn").addEventListener("click", () => {
+      let targetFloor = viewToFloorNum(pendingView);
+      if (!targetFloor || getAgentsOnFloor(targetFloor).length === 0) {
+        targetFloor = [1, 2, 3].find((n) => getAgentsOnFloor(n).length > 0) || 1;
+      }
+      const targetView = FLOOR_META[targetFloor].id;
+      if (pendingView !== targetView || currentView !== targetView) {
+        switchView(targetView, {
+          allowStartReplay: false,
+          afterSwitch: () => startReplayOnFloor(targetFloor)
+        });
+      } else {
+        startReplayOnFloor(targetFloor);
+      }
+    });
+
+    document.getElementById("speedBtn").addEventListener("click", (e) => {
+      speedMultiplier = speedMultiplier === 1 ? 2 : 1;
+      e.target.textContent = `${speedMultiplier}x`;
+    });
+
+    document.getElementById("autoSpinBtn").addEventListener("click", () => {
+      setAutoRotate(!controls.autoRotate);
+    });
+
+    function applyPresetForTargetView(mode) {
+      const isCampusTarget = pendingView === "campus";
+      const runPreset = (immediate) => {
+        if (mode === "top") {
+          if (isCampusTarget) animateCameraTo([0, 92, 16], [0, 0, 0], false, immediate);
+          else animateCameraTo([0, 34, 7], [0, 0, 0], false, immediate);
+        } else {
+          if (isCampusTarget) animateCameraTo([0, 44, 72], [0, 1, 1], true, immediate);
+          else animateCameraTo([0, 20, 27], [0, 0.4, 0.4], false, immediate);
+        }
+      };
+
+      if (viewFadeTimer && pendingSwitchOpts) {
+        pendingSwitchOpts.cameraOverride = () => runPreset(true);
+      } else {
+        runPreset(false);
+      }
+    }
+
+    document.getElementById("resetCamBtn").addEventListener("click", () => applyPresetForTargetView("reset"));
+    document.getElementById("topCamBtn").addEventListener("click", () => applyPresetForTargetView("top"));
+
+    /* ============================================================
+       3D RAYCASTING
+       ============================================================ */
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    let downPos = { x: 0, y: 0 };
+    let hoveredCampusGlass = null;
+
+    function updatePointer(e) {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+    }
+
+    function clearCampusHover() {
+      if (hoveredCampusGlass) {
+        hoveredCampusGlass.material.opacity = hoveredCampusGlass.userData.baseOpacity;
+        hoveredCampusGlass.material.emissive.setHex(0x000000);
+        hoveredCampusGlass = null;
+        wakeRenderer(300);
+      }
+      document.getElementById("campusHoverPill").classList.remove("visible");
+    }
+
+    function pickFloorAgent(floorNum) {
+      const bodyHits = raycaster.intersectObjects(floorHitboxes[floorNum] || [], false);
+      if (bodyHits.length > 0) return bodyHits[0].object.userData.agentIndex;
+      const deskHits = raycaster.intersectObjects(floorDeskTargets[floorNum] || [], false);
+      if (deskHits.length > 0) return deskHits[0].object.userData.agentIndex;
+      return -1;
+    }
+
+    renderer.domElement.addEventListener("pointerdown", (e) => {
+      downPos = { x: e.clientX, y: e.clientY };
+      wakeRenderer(1200);
+    });
+
+    renderer.domElement.addEventListener("pointermove", (e) => {
+      if (isDraggingDrawer) return;
+      updatePointer(e);
+      raycaster.setFromCamera(pointer, camera);
+
+      if (currentView === "campus") {
+        clearCampusHover();
+        const hits = raycaster.intersectObjects(campusRaycastMeshes, false);
+        if (hits.length > 0 && hits[0].object.userData.floorId) {
+          const hitObj = hits[0].object;
+          const fNum = hitObj.userData.floorNum;
+          const fAgents = getAgentsOnFloor(fNum);
+          const hasErr = fAgents.some((a) => a.status === "error");
+          const glassTarget = hitObj.userData.linkedGlass || hitObj;
+          hoveredCampusGlass = glassTarget;
+          glassTarget.material.opacity = 0.78;
+          glassTarget.material.emissive.setHex(hasErr ? 0xef4444 : fAgents.length ? 0x10b981 : 0x0071e3);
+          glassTarget.material.emissiveIntensity = 0.34;
+          renderer.domElement.style.cursor = "pointer";
+          wakeRenderer(400);
+
+          const pill = document.getElementById("campusHoverPill");
+          const suffix = hasErr ? "ERROR" : fAgents.length ? `${fAgents.length} AGENTS` : "EXPANSION";
+          pill.textContent = `CLICK TO ENTER · ${FLOOR_META[fNum].sign} (${suffix})`;
+          pill.classList.add("visible");
+        } else {
+          renderer.domElement.style.cursor = "grab";
+        }
+      } else {
+        const hitIdx = pickFloorAgent(getCurrentFloorNum());
+        renderer.domElement.style.cursor = hitIdx >= 0 ? "pointer" : "grab";
+      }
+    });
+
+    renderer.domElement.addEventListener("pointerleave", clearCampusHover);
+
+    renderer.domElement.addEventListener("pointerup", (e) => {
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+      updatePointer(e);
+      raycaster.setFromCamera(pointer, camera);
+
+      if (currentView === "campus") {
+        const hits = raycaster.intersectObjects(campusRaycastMeshes, false);
+        if (hits.length > 0 && hits[0].object.userData.floorId) {
+          switchView(hits[0].object.userData.floorId);
+        }
+      } else {
+        const hitIdx = pickFloorAgent(getCurrentFloorNum());
+        if (hitIdx >= 0) onUserPickAgent(hitIdx);
+      }
+    });
+
+    /* ============================================================
+       PERIODIC STATUS.JSON REFRESH
+       ============================================================ */
+    async function fetchStatusJson() {
+      const res = await fetch(`./status.json?t=${Date.now()}`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      return await res.json();
+    }
+
+    function computeAgentSignature(rawList) {
+      return (rawList || []).map((r, i) => {
+        const n = normalizeAgent(r, i);
+        return [n.id, n.requestedFloor, n.name, n.role, n.sprite, n.portrait, n.step].join("::");
+      }).join("|");
+    }
+
+    let lastAgentSig = "";
+
+    async function refreshStatusData() {
+      try {
+        const fresh = await fetchStatusJson();
+        if (!fresh || !Array.isArray(fresh.agents)) throw new Error("Invalid status.json schema");
+
+        consecutiveRefreshFailures = 0;
+        isDemoMode = false;
+        systemData = fresh;
+        const nextSig = computeAgentSignature(fresh.agents);
+
+        if (nextSig !== lastAgentSig) {
+          lastAgentSig = nextSig;
+          resetSimState();
+          buildMultiFloorContents(systemData.agents);
+          selectedIndex = Math.min(selectedIndex, Math.max(0, agent3DList.length - 1));
+          renderAllUI({ rebuildStrip: true });
+          syncCurrentViewState({ moveCamera: false, allowStartReplay: true });
+        } else {
+          let newlyErroredOnCurFloor = null;
+          const curFloor = getCurrentFloorNum();
+          fresh.agents.map(normalizeAgent).forEach((n, i) => {
+            if (!agent3DList[i]) return;
+            const prevStatus = agent3DList[i].status;
+            agent3DList[i].status = n.status;
+            agent3DList[i].duration_sec = n.duration_sec;
+            agent3DList[i].summary = n.summary;
+            agent3DList[i].dispatch_target = n.dispatch_target;
+            agent3DList[i].statusDotEl.className = `dot-sm dot-${n.status}`;
+            if (prevStatus !== "error" && n.status === "error" && agent3DList[i].floorNum === curFloor) {
+              newlyErroredOnCurFloor = agent3DList[i];
+            }
+          });
+          syncCampusBeacons();
+          renderAllUI({ rebuildStrip: false });
+          if (agent3DList[selectedIndex]) selectAgent(selectedIndex);
+          if (curFloor > 0 && sim.mode !== "replay") syncFloorSimStateUI(curFloor);
+          if (newlyErroredOnCurFloor) {
+            showToast(`NEW ERROR DETECTED AT ${newlyErroredOnCurFloor.name.toUpperCase()}`, true);
+          }
+        }
+        wakeRenderer(600);
+      } catch {
+        consecutiveRefreshFailures++;
+        renderHealthOnly(true);
+      }
+    }
+
+    /* ============================================================
+       RESPONSIVE RESIZE, TAB VISIBILITY & POWER-SMART LOOP
+       ============================================================ */
+    // Fit-factor refit: ignores normal desktop drawer toggles, refits cleanly on mobile orientation flips
+    function maybeRefitCameraForAspect(immediate = false) {
+      if (userManuallyMovedCamera || !lastCameraPreset || !lastFitAspect || isDraggingDrawer) return;
+      const kOld = fitFactor(lastFitAspect);
+      const kNew = fitFactor(camera.aspect);
+      if (Math.abs(kNew - kOld) / kOld > 0.15) {
+        const keepSpin = lastCameraPreset.endAutoSpin && (controls.autoRotate || Boolean(camLerp?.endAutoSpin));
+        animateCameraTo(lastCameraPreset.basePos, lastCameraPreset.target, keepSpin, immediate);
+      }
+    }
+
+    function handleResize() {
+      const w = stageWrap.clientWidth;
+      const h = stageWrap.clientHeight;
+      if (!w || !h) return;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h, true);
+      maybeRefitCameraForAspect(false);
+      updateReopenTabLabel();
+      syncBottomDockHeightVar();
+      wakeRenderer(600);
+    }
+
+    new ResizeObserver(handleResize).observe(stageWrap);
+    new ResizeObserver(syncBottomDockHeightVar).observe(stageBottomBar);
+
+    const clock = new THREE.Clock();
+    let lastIdleRender = 0;
+
+    // Pause rendering completely when tab is hidden; re-evaluate staleness immediately upon return
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden) {
+        clock.getDelta(); // Discard accumulated background delta
+        renderHealthOnly(false);
+        wakeRenderer(600);
+      }
+    });
+
+    function isSceneActivelyMoving() {
+      const curFloor = getCurrentFloorNum();
+      const hasWalkers = agent3DList.some((a) => a.floorNum === curFloor && a.waypoints.length > 0);
+      const hasBeam = curFloor > 0 && floorUplinks[curFloor]?.beamLife > 0;
+      return Boolean(
+        camLerp ||
+        controls.autoRotate ||
+        (curFloor > 0 && sim.floorNum === curFloor && sim.mode === "replay") ||
+        particles3D.length > 0 ||
+        hasWalkers ||
+        hasBeam ||
+        performance.now() < highFpsUntil
+      );
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (isContextLost || document.hidden) return;
+
+      const now = performance.now();
+      const active = isSceneActivelyMoving();
+
+      if (!active && now - lastIdleRender < 50) return;
+      lastIdleRender = now;
+
+      const rawDt = Math.min(0.08, clock.getDelta());
+
+      // Auto-stop Campus orbit after 25s so mobile/laptop settles into cool idle mode
+      if (controls.autoRotate && !camLerp) {
+        autoSpinRemaining -= rawDt;
+        if (autoSpinRemaining <= 0) {
+          setAutoRotate(false);
+        }
+      }
+
+      if (camLerp) {
+        camLerp.elapsed += rawDt;
+        const factor = 1 - Math.exp(-5.8 * rawDt);
+        camera.position.lerp(camLerp.toPos, factor);
+        controls.target.lerp(camLerp.toTarget, factor);
+        const closeEnough =
+          camera.position.distanceTo(camLerp.toPos) < 0.18 &&
+          controls.target.distanceTo(camLerp.toTarget) < 0.18;
+
+        if (closeEnough || camLerp.elapsed > 1.6) {
+          camera.position.copy(camLerp.toPos);
+          controls.target.copy(camLerp.toTarget);
+          setAutoRotate(camLerp.endAutoSpin);
+          camLerp = null;
+        }
+      }
+
+      controls.update();
+      camera.updateMatrixWorld();
+
+      updateSimulation(rawDt * speedMultiplier);
+      updateAgentBillboardsAndLabels();
+      renderer.render(scene, camera);
+    }
+
+    async function boot() {
+      if (document.fonts && typeof document.fonts.load === "function") {
+        const fontTask = Promise.allSettled([
+          document.fonts.load('700 30px "Inter"'),
+          document.fonts.load('700 40px "Inter"'),
+          document.fonts.load('600 22px "JetBrains Mono"')
+        ]);
+        await Promise.race([fontTask, new Promise((r) => setTimeout(r, 1200))]);
+        fontTask.then(() => { if (texturesInitialized) rebuildCanvasTextures(); });
+      }
+
+      rebuildCanvasTextures();
+      applyCompanyBranding();
+      buildInteriorShell();
+      buildAppleParkCampus();
+
+      if (typeof window.__AGENT_PARK_RESTORE__ === "function") {
+        window.__AGENT_PARK_RESTORE__();
+      }
+
+      if (isMobileViewport()) setDrawerOpen(false);
+      handleResize();
+
+      animateCameraTo([0, 44, 72], [0, 1, 1], true, true);
+
+      try {
+        systemData = await fetchStatusJson();
+        isDemoMode = false;
+      } catch {
+        systemData = FALLBACK_DATA;
+        isDemoMode = true;
+      }
+
+      lastAgentSig = computeAgentSignature(systemData.agents);
+      buildMultiFloorContents(systemData.agents || []);
+      renderAllUI({ rebuildStrip: true });
+
+      if (firstErrorAgentIdx >= 0) selectAgent(firstErrorAgentIdx);
+      else if (agent3DList.length) selectAgent(0);
+
+      syncCurrentViewState({ moveCamera: false, allowStartReplay: false });
+
+      setInterval(() => renderHealthOnly(false), HEALTH_TICK_MS);
+      setInterval(refreshStatusData, REFRESH_INTERVAL_MS);
+      animate();
+
+      window.__AGENT_PARK_BOOTED__ = true;
+      clearTimeout(window.__AGENT_PARK_FALLBACK_TIMER__);
+    }
+
+    boot().catch((err) => {
+      console.error(err);
+      window.__AGENT_PARK_BOOTED__ = false;
+      window.__AGENT_PARK_SHOW_FALLBACK__(err?.message || "Initialization error");
+    });
+  </script>
+</body>
+</html>
