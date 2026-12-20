@@ -2593,6 +2593,12 @@
         let founderSprite = null;
     let founderAspect = 0.8;
 
+        const geoFounderPlane = share((() => {
+      const g = new THREE.PlaneGeometry(1, 1);
+      g.translate(0, 0.5, 0);
+      return g;
+    })());
+
     function mountFounderOnly(viewId) {
       if (founderSprite) {
         scene.remove(founderSprite);
@@ -2602,17 +2608,24 @@
       }
       if (viewId !== "campus" && viewId !== "floor-1") return;
 
-      const mat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
-      founderSprite = new THREE.Sprite(mat);
+      const mat = new THREE.MeshBasicMaterial({
+        transparent: true,
+        alphaTest: 0.08,
+        depthWrite: false,
+        toneMapped: false,
+        side: THREE.DoubleSide
+      });
+      founderSprite = new THREE.Mesh(geoFounderPlane, mat);
       founderSprite.name = "founder_ambient";
-      founderSprite.center.set(0.5, 0); // ยึดจุดอ้างอิงที่เท้าเหมือนเอเจนต์คนอื่น
 
       if (viewId === "campus") {
         founderSprite.position.set(-16.2, 0.25, 24.5);
         founderSprite.scale.set(2.4, 3.0, 1);
+        founderSprite.rotation.set(0, Math.PI / 2, 0);
       } else {
-        founderSprite.position.set(-15.6, 0.08, -6.2);
+        founderSprite.position.set(-14.2, 0.08, -5.2);
         founderSprite.scale.set(2.2, 2.75, 1);
+        founderSprite.rotation.set(0, Math.PI / 2, 0);
       }
       scene.add(founderSprite);
 
