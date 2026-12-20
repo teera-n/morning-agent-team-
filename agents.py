@@ -28,17 +28,44 @@ def extract_text(content) -> str:
     return str(content)
 
 
+BENCHMARK_PROXIES = {
+    "^GSPC": "SPY",
+    "^NDX": "QQQ",
+    "^SOX": "SOXX",
+}
+
+
 def fetch_benchmark_data(symbol: str, label: str) -> str:
-    """ดึงราคาปิดและ % Change ของดัชนีอ้างอิง"""
+    """ดึงราคาปิดและ % Change ของดัชนีอ้างอิง พร้อม retry และ fallback proxy"""
+    def _read_close_pair(sym: str):
+        for period in ("10d", "1mo"):
+            hist = yf.Ticker(sym).history(period=period, auto_adjust=True)
+            if hist is None or hist.empty or "Close" not in hist:
+                continue
+            closes = hist["Close"].dropna()
+            if len(closes) >= 2:
+                latest = float(closes.iloc[-1])
+                prev = float(closes.iloc[-2])
+                if prev != 0:
+                    pct_1d = ((latest - prev) / prev) * 100
+                    last_date = closes.index[-1].strftime("%Y-%m-%d")
+                    return latest, pct_1d, last_date
+        return None
+
     try:
-        hist = yf.Ticker(symbol).history(period="10d")
-        if hist.empty or len(hist) < 2:
-            return f"- {label} ({symbol}): Unavailable"
-        latest = float(hist["Close"].iloc[-1])
-        prev = float(hist["Close"].iloc[-2])
-        pct_1d = ((latest - prev) / prev) * 100
-        last_date = hist.index[-1].strftime("%Y-%m-%d")
-        return f"- {label}: {latest:,.2f} ({pct_1d:+.2f}%) [as of {last_date}]"
+        primary = _read_close_pair(symbol)
+        if primary:
+            latest, pct_1d, last_date = primary
+            return f"- {label}: {latest:,.2f} ({pct_1d:+.2f}%) [as of {last_date}]"
+
+        proxy = BENCHMARK_PROXIES.get(symbol)
+        if proxy:
+            fallback = _read_close_pair(proxy)
+            if fallback:
+                latest, pct_1d, last_date = fallback
+                return f"- {label} ({proxy} proxy): {latest:,.2f} ({pct_1d:+.2f}%) [as of {last_date}]"
+
+        return f"- {label} ({symbol}): Unavailable"
     except Exception as e:
         return f"- {label}: Error ({e})"
 
