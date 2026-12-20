@@ -87,7 +87,7 @@ Each LangGraph pipeline node (`Director`, `Orchestrator`, `Market Intel`, `Synth
 - **Orchestration:** LangGraph, Python (`ThreadPoolExecutor`, Pydantic structured outputs)
 - **LLM:** Google Gemini API (`langchain-google-genai`)
 - **Market Data & News:** `yfinance`, Tavily Search API
-- **3D Dashboard & Hosting:** Three.js (via CDN import maps, Safari 16.4+), Vanilla JS (`docs/index.html`) with WebGL fallback, GitHub Pages
+- **3D Dashboard & Hosting:** Three.js via CDN (import maps, Safari 16.4+), Vanilla JS (`docs/index.html`) with a text fallback if WebGL/CDN is unavailable, GitHub Pages
 - **Notification:** Discord Webhooks
 - **Automation & CI/CD:** GitHub Actions
 
