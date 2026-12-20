@@ -1090,7 +1090,7 @@
 
       <!-- Architectural Elevator Dock -->
       <nav class="elevator-dock mono" aria-label="Floor Elevator">
-        <button class="elev-btn hq-btn active" data-view="campus" title="Go Outside to Apple Park HQ">
+        <button class="elev-btn hq-btn active" data-view="campus" title="Go Outside to NOWORK PARK HQ">
           <span>HQ</span>
           <span class="elev-sub">OUT</span>
         </button>
@@ -1214,7 +1214,7 @@
               <div class="summary-text" id="inspSummary">Loading agent telemetry...</div>
             </div>
             <button class="btn" style="width:100%; justify-content:center;" data-jump="campus">
-              ← Go Outside to Apple Park HQ
+              ← Go Outside to NOWORK PARK HQ
             </button>
           </div>
         </div>
@@ -1249,7 +1249,7 @@
               Go to Floor 01 →
             </button>
             <button class="btn" style="width:100%; justify-content:center;" data-jump="campus">
-              ← Go Outside to Apple Park HQ
+              ← Go Outside to NOWORK PARK HQ
             </button>
           </div>
         </div>
@@ -3285,7 +3285,7 @@
         document.getElementById("panelCampus").classList.add("active");
         document.getElementById("hudHeaderTitle").textContent = "CAMPUS DIRECTORY";
         document.getElementById("inspectorMetaBadge").textContent = "3D HQ";
-        setSimStateUI("VIEW", "APPLE PARK HQ");
+        setSimStateUI("VIEW", "NOWORK PARK HQ");
         if (moveCamera) animateCameraTo([0, 44, 72], [0, 1, 1], true, immediateCam);
       } else {
         const fNum = getCurrentFloorNum();
