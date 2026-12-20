@@ -87,7 +87,7 @@ Each LangGraph pipeline node (`Director`, `Orchestrator`, `Market Intel`, `Synth
 - **Orchestration:** LangGraph, Python (`ThreadPoolExecutor`, Pydantic structured outputs)
 - **LLM:** Google Gemini API (`langchain-google-genai`)
 - **Market Data & News:** `yfinance`, Tavily Search API
-- **3D Dashboard & Hosting:** Three.js, Vanilla JS (`docs/index.html`), GitHub Pages
+- **3D Dashboard & Hosting:** Three.js (via CDN import maps, Safari 16.4+), Vanilla JS (`docs/index.html`) with WebGL fallback, GitHub Pages
 - **Notification:** Discord Webhooks
 - **Automation & CI/CD:** GitHub Actions
 
@@ -103,7 +103,7 @@ stock-briefing-agents/
 │   ├── agent-roster.jpeg      # 5-agent team banner (Carl to Gewon)
 │   ├── briefing-sample.png    # Sample Discord briefing screenshot
 │   ├── dashboard-hq.png       # NOWORK PARK 3D campus screenshot
-│   ├── dashboard-1f.png       # 1F live replay & inspector screenshot
+│   ├── dashboard-1f.png       # 1F latest run replay & inspector screenshot
 │   └── nowork-readme.png      # Cropped logo for README header
 ├── docs/
 │   ├── assets/
