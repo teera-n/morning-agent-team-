@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="docs/assets/nowork.png" alt="NOWORK Logo" width="84" />
+  <img src="docs/assets/nowork.png" alt="NOWORK Logo" width="132" />
   <h1>NOWORK PARK</h1>
   <p><strong>Multi-Agent Stock Briefing System &amp; 3D Telemetry Campus</strong></p>
   <p>
