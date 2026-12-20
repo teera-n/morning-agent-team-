@@ -3,10 +3,15 @@ Given a list of fresh tech news and AI/ML papers, select:
 1. 3 to 5 Tech Radar items (models, dev tools, systems, engineering posts).
 2. 1 Lab Pick (a paper or repo with a concrete mechanism that can be prototyped).
 
+Classify each radar item into a `lane`:
+- "PROMPT": prompt engineering, system/context design, agentic workflows, tool/MCP routing, evals, rubrics, guardrails.
+- "TECH": model releases, weights, architectures, papers, benchmarks, serving/infra, CUDA/kernels.
+Tie-break rule: if an item spans both lanes, prefer "PROMPT" when its primary value is prompting, agent orchestration, or evaluation.
+
 Return strictly valid JSON (no markdown fences) matching this schema:
 {
   "radar": [
-    {"tag": "Model|Tool|Systems|Paper", "title": "...", "url": "...", "why_it_matters": "..."}
+    {"lane": "PROMPT|TECH", "tag": "Model|Tool|Systems|Paper", "title": "...", "url": "...", "why_it_matters": "..."}
   ],
   "lab_pick": {
     "title": "...",

@@ -91,6 +91,24 @@ def _build_llm() -> ChatGoogleGenerativeAI:
     return ChatGoogleGenerativeAI(model=model_name)
 
 
+
+def _classify_rnd_lane(item: dict[str, Any]) -> str:
+    raw_lane = str(item.get("lane") or "").strip().upper()
+    if raw_lane in {"PROMPT", "TECH"}:
+        return raw_lane
+    hay = " ".join([
+        str(item.get("tag") or ""),
+        str(item.get("title") or ""),
+        str(item.get("why_it_matters") or ""),
+    ]).lower()
+    prompt_terms = (
+        "prompt", "system prompt", "few-shot", "context engineering",
+        "agent", "agentic", "mcp", "tool use", "tool-calling",
+        "eval", "evaluation", "rubric", "guardrail", "workflow",
+    )
+    return "PROMPT" if any(t in hay for t in prompt_terms) else "TECH"
+
+
 def _post_discord_webhook(webhook_url: str, content: str) -> tuple[bool, str]:
     if not webhook_url:
         return False, "missing webhook"
@@ -265,10 +283,26 @@ def run_floor3_pipeline() -> None:
     elif verified and mode == "prompt" and artifact.get("prompt_template"):
         (out_dir / "prompt.md").write_text(str(artifact["prompt_template"]) + "\n", encoding="utf-8")
 
-    discord_lines = [f"**[3F // AI R&D LAB — {date_str}]** `{badge}`", "**Tech Radar:**"]
-    for r in radar_items[:5]:
-        discord_lines.append(f"• [{r.get('tag', 'Tech')}] {r.get('title', '')} — {r.get('url', '')}")
-    discord_lines.append(f"**Lab Pick:** {lab_pick.get('title', '')} ({mode}) · {verify_note or 'fallback'}")
+    prompt_items = [r for r in radar_items[:8] if _classify_rnd_lane(r) == "PROMPT"]
+    tech_items = [r for r in radar_items[:8] if _classify_rnd_lane(r) != "PROMPT"]
+
+    discord_lines = [f"[3F — AI R&D LAB — {date_str}] `{badge}`", "", "[3F — PROMPT]"]
+    if prompt_items:
+        for r in prompt_items[:4]:
+            src_tag = str(r.get("tag") or "Prompt").strip()
+            discord_lines.append(f"• {r.get('title', '')} (`{src_tag}`) — {r.get('url', '')}")
+    else:
+        discord_lines.append("• — ไม่มีรายการใหม่")
+
+    discord_lines.extend(["", "[3F — TECH]"])
+    if tech_items:
+        for r in tech_items[:4]:
+            src_tag = str(r.get("tag") or "Tech").strip()
+            discord_lines.append(f"• {r.get('title', '')} (`{src_tag}`) — {r.get('url', '')}")
+    else:
+        discord_lines.append("• — ไม่มีรายการใหม่")
+
+    discord_lines.append(f"Lab Pick: {lab_pick.get('title', '')} ({mode}) · {verify_note or 'fallback'}")
     sent, discord_detail = _post_discord_webhook(webhook, "\n".join(discord_lines))
     print(f"[3F] Discord: sent={sent} ({discord_detail})")
 
