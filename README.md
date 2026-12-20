@@ -9,11 +9,11 @@
   </p>
   <p>
     <a href="https://github.com/teera-n/stock-briefing-agents/actions/workflows/morning_briefing.yml"><img src="https://github.com/teera-n/stock-briefing-agents/actions/workflows/morning_briefing.yml/badge.svg" alt="Morning Stock Briefing" /></a>
-    <a href="https://teera-n.github.io/stock-briefing-agents/"><img src="https://img.shields.io/badge/Live%203D%20Dashboard-NOWORK%20PARK-0071e3?style=flat" alt="Live 3D Dashboard" /></a>
+    <a href="https://teera-n.github.io/stock-briefing-agents/"><img src="https://img.shields.io/badge/Interactive%203D%20Dashboard-NOWORK%20PARK-0071e3?style=flat" alt="Interactive 3D Dashboard" /></a>
     <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-green?style=flat" alt="License" /></a>
   </p>
   <p>
-    <a href="https://teera-n.github.io/stock-briefing-agents/"><strong>Live 3D Dashboard</strong></a>
+    <a href="https://teera-n.github.io/stock-briefing-agents/"><strong>Interactive 3D Dashboard</strong></a>
     ·
     <a href="#architecture">Architecture</a>
     ·
@@ -30,7 +30,7 @@
 ### 1. NOWORK PARK — Interactive 3D Telemetry Dashboard
 Each workflow run serializes agent timings, summaries, and status metadata into `docs/status.json` via `status_writer.py`, powering a zero-backend 3D replay dashboard hosted on GitHub Pages.
 
-| Campus View (`HQ`) | Live Workflow Replay (`1F — Market Briefing Wing`) |
+| Campus View (`HQ`) | Latest Run Replay (`1F — Market Briefing Wing`) |
 | :---: | :---: |
 | ![NOWORK PARK HQ](assets/dashboard-hq.png) | ![NOWORK PARK 1F Replay](assets/dashboard-1f.png) |
 
@@ -71,6 +71,8 @@ flowchart LR
 ## Agent Roster & Campus Roadmap
 
 ![NOWORK PARK Agent Roster](assets/agent-roster.jpeg)
+
+Each LangGraph pipeline node (`Director`, `Orchestrator`, `Market Intel`, `Synthesizer`, `Delivery`) is represented by an in-campus persona on `1F`.
 
 | Floor | Wing | Status | Agents / Scope |
 | :--- | :--- | :--- | :--- |
@@ -175,7 +177,7 @@ python main.py --auto
 
 - **Deterministic Math, LLM for Synthesis:** All financial metrics (`1D%`, `5D%`, relative volume, benchmark comparisons, and target-price distances) are computed strictly in Python rather than delegated to the LLM. This eliminates numerical hallucinations while letting Gemini focus on news synthesis and concise reasoning.
 - **Resilient Market Data Ingestion:** Unofficial endpoints like Yahoo Finance occasionally return empty or `NaN` frames for index symbols (`^GSPC`). Adding period retries, `dropna()` validation, and ETF proxy fallbacks (`SPY`, `QQQ`, `SOXX`) keeps daily benchmark reporting reliable without silently degrading to `N/A`.
-- **Zero-Backend Live Observability:** Instead of maintaining a separate database or API server for the 3D dashboard, each GitHub Actions run serializes step durations and summaries into `docs/status.json` via `status_writer.py`, turning GitHub Pages into a lightweight, zero-cost observability frontend.
+- **Zero-Backend Observability:** Instead of maintaining a separate database or API server for the 3D dashboard, each GitHub Actions run serializes step durations and summaries into `docs/status.json` via `status_writer.py`, turning GitHub Pages into a lightweight, zero-cost observability frontend.
 - **Market Hours & Timezone Alignment:** Delivering US market briefings from Thailand (ICT, UTC+7) requires aligning GitHub Actions UTC cron schedules with US market close—running Tuesday through Saturday mornings ICT to cover Monday–Friday sessions.
 - **Secret Hygiene & Pre-Release Audit:** API keys and webhook URLs are isolated via `.gitignore`, documented in `.env.example`, and injected at runtime through GitHub Actions Secrets. Before making the repository public, git history was audited for exposed credentials, keys were rotated, and GitHub push protection was verified.
 - **Known Limitations:** Market data relies on `yfinance`, which can still be affected by upstream schema changes or rate limits. LLM-generated summaries are intended as a fast morning digest and should be verified against linked primary sources.
