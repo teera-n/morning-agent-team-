@@ -2599,43 +2599,52 @@
       return g;
     })());
 
-        function mountFounderOnly(viewId) {
+    function mountFounderOnly(viewId) {
       if (founderSprite) {
         scene.remove(founderSprite);
-        founderSprite.material.map?.dispose();
-        founderSprite.material.dispose();
+        const oldMesh = founderSprite.userData?.mesh;
+        if (oldMesh) {
+          oldMesh.material.map?.dispose();
+          oldMesh.material.dispose();
+        }
         founderSprite = null;
       }
       if (viewId !== "campus" && viewId !== "floor-1") return;
 
+      const isCampus = viewId === "campus";
+      const drawH = isCampus ? 3.0 : 3.05;
+
+      const root = new THREE.Group();
+      root.name = "founder_ambient";
+      root.position.set(...(isCampus ? [-4.1, 0.16, 31.8] : [-13.4, 0.02, 4.75]));
+
+      const shadow = new THREE.Mesh(geoAgentShadow, matShadowDisc);
+      shadow.rotation.x = -Math.PI / 2;
+      shadow.position.y = 0.03;
+      root.add(shadow);
+
       const mat = new THREE.MeshBasicMaterial({
         transparent: true,
         alphaTest: 0.08,
-        depthWrite: false,
         toneMapped: false,
         side: THREE.DoubleSide
       });
-      founderSprite = new THREE.Mesh(geoFounderPlane, mat);
-      founderSprite.name = "founder_ambient";
+      const mesh = new THREE.Mesh(geoFounderPlane, mat);
+      mesh.scale.set(drawH * founderAspect, drawH, 1);
+      root.add(mesh);
 
-      if (viewId === "campus") {
-        founderSprite.position.set(-4.1, 0.16, 31.8);
-        founderSprite.scale.set(2.4, 3.0, 1);
-      } else {
-        founderSprite.position.set(-9.5, 0.02, 5.2);
-        founderSprite.scale.set(2.4, 3.0, 1);
-      }
+      root.userData.mesh = mesh;
+      founderSprite = root;
       scene.add(founderSprite);
 
       textureLoader.load("./assets/sprites/founder.png", (tex) => {
-        if (!founderSprite || founderSprite.material !== mat) { tex.dispose(); return; }
+        if (!founderSprite || founderSprite.userData.mesh !== mesh) { tex.dispose(); return; }
         tex.colorSpace = THREE.SRGBColorSpace;
         mat.map = tex;
         mat.needsUpdate = true;
         if (tex.image?.naturalHeight > 0) {
           founderAspect = tex.image.naturalWidth / tex.image.naturalHeight;
-          const h = viewId === "campus" ? 3.0 : 2.75;
-          founderSprite.scale.set(h * founderAspect, h, 1);
+          mesh.scale.set(drawH * founderAspect, drawH, 1);
         }
         wakeRenderer(400);
       });
