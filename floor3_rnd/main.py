@@ -71,10 +71,7 @@ def _extract_json(raw: Any) -> dict[str, Any]:
     candidate = text[start : end + 1] if (start != -1 and end != -1 and end > start) else text
     candidate = re.sub(r",\s*([}\]])", r"\1", candidate)
 
-    for kwargs in (
-        {},
-        {"strict": False},
-    ):
+    for kwargs in ({}, {"strict": False}):
         try:
             parsed = json.loads(candidate, **kwargs)
             if isinstance(parsed, dict):
@@ -82,7 +79,6 @@ def _extract_json(raw: Any) -> dict[str, Any]:
         except json.JSONDecodeError:
             continue
 
-    # Fallback: escape unescaped control characters (except \r\n handled by strict=False)
     cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", " ", candidate)
     parsed = json.loads(cleaned, strict=False)
     if not isinstance(parsed, dict):
@@ -95,20 +91,24 @@ def _build_llm() -> ChatGoogleGenerativeAI:
     return ChatGoogleGenerativeAI(model=model_name)
 
 
-def _post_discord_webhook(webhook_url: str, content: str) -> bool:
+def _post_discord_webhook(webhook_url: str, content: str) -> tuple[bool, str]:
     if not webhook_url:
-        return False
+        return False, "missing webhook"
     try:
         resp = requests.post(webhook_url, json={"content": content[:1950]}, timeout=12)
-        return resp.status_code < 300
-    except Exception:
-        return False
+        if resp.status_code < 300:
+            return True, f"http {resp.status_code}"
+        return False, f"http {resp.status_code}: {resp.text[:200]}"
+    except Exception as exc:
+        return False, f"exception: {exc}"
 
 
 def run_floor3_pipeline() -> None:
     load_dotenv(ROOT_DIR / ".env")
     floor_start = time.perf_counter()
     llm = _build_llm()
+    webhook = os.getenv("DISCORD_WEBHOOK_RND", "").strip()
+    notify_on_empty = os.getenv("FLOOR3_NOTIFY_ON_EMPTY", "").strip().lower() in {"1", "true", "yes"}
 
     statuses = {a["step"]: {"status": "skipped", "duration_sec": 0.0, "summary": "Not run."} for a in FLOOR3_AGENTS_TEMPLATE}
 
@@ -120,9 +120,18 @@ def run_floor3_pipeline() -> None:
         "duration_sec": round(time.perf_counter() - t0, 2),
         "summary": f"Scanned {radar_data['total_scanned']} items -> {radar_data['fresh_count']} fresh candidates",
     }
+    print(f"[3F] 01 RADAR: {statuses['01']['summary']}")
+
     candidates = radar_data["candidates"]
     if not candidates:
-        statuses["02"]["summary"] = "No new HN/HF/arXiv items since last run."
+        msg = "No new HN/HF/arXiv items since last run."
+        statuses["02"]["summary"] = msg
+        if notify_on_empty and webhook:
+            date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            ok, detail = _post_discord_webhook(webhook, f"**[3F // AI R&D LAB — {date_str}]** {msg}")
+            print(f"[3F] Discord empty-run notify: ok={ok} ({detail})")
+        else:
+            print(f"[3F] Skip Discord: {msg}")
         _flush_status(statuses, floor_start)
         return
 
@@ -256,12 +265,12 @@ def run_floor3_pipeline() -> None:
     elif verified and mode == "prompt" and artifact.get("prompt_template"):
         (out_dir / "prompt.md").write_text(str(artifact["prompt_template"]) + "\n", encoding="utf-8")
 
-    webhook = os.getenv("DISCORD_WEBHOOK_RND", "").strip()
     discord_lines = [f"**[3F // AI R&D LAB — {date_str}]** `{badge}`", "**Tech Radar:**"]
     for r in radar_items[:5]:
         discord_lines.append(f"• [{r.get('tag', 'Tech')}] {r.get('title', '')} — {r.get('url', '')}")
     discord_lines.append(f"**Lab Pick:** {lab_pick.get('title', '')} ({mode}) · {verify_note or 'fallback'}")
-    sent = _post_discord_webhook(webhook, "\n".join(discord_lines))
+    sent, discord_detail = _post_discord_webhook(webhook, "\n".join(discord_lines))
+    print(f"[3F] Discord: sent={sent} ({discord_detail})")
 
     updated_seen = set(radar_data["existing_seen_ids"]) | set(radar_data["candidate_ids"])
     save_seen_ids(updated_seen, DEFAULT_SEEN_PATH)
@@ -269,7 +278,7 @@ def run_floor3_pipeline() -> None:
     statuses["05"] = {
         "status": "done",
         "duration_sec": round(time.perf_counter() - ta, 2),
-        "summary": f"Saved research-notes/{date_str}-{slug} · Discord: {'sent' if sent else 'skipped (no webhook)'}",
+        "summary": f"Saved research-notes/{date_str}-{slug} · Discord: {discord_detail}",
     }
     _flush_status(statuses, floor_start)
 
@@ -289,7 +298,7 @@ def _flush_status(statuses: dict[str, dict[str, Any]], floor_start: float) -> No
     repo = os.getenv("GITHUB_REPOSITORY", "")
     run_id = os.getenv("GITHUB_RUN_ID", "")
     if repo and run_id:
-        run_url = f"https://github.com/{repo}/actions/runs/{run_id}"
+        run_url = f"[https://github.com/](https://github.com/){repo}/actions/runs/{run_id}"
 
     update_floor_status(
         floor_num=3,
