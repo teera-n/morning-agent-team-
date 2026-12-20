@@ -1,6 +1,7 @@
 <div align="center">
   <img src="docs/assets/nowork.png" alt="NOWORK Logo" width="84" />
-  <h1>NOWORK PARK — Morning Stock Briefing Multi-Agent System</h1>
+  <h1>NOWORK PARK</h1>
+  <p><strong>Multi-Agent Stock Briefing System &amp; 3D Telemetry Campus</strong></p>
   <p>
     An automated multi-agent AI pipeline built with <strong>LangGraph</strong> and <strong>Python</strong>
     that collects US market data, benchmarks portfolio alpha, delivers executive briefings to Discord,
@@ -128,7 +129,7 @@ stock-briefing-agents/
 
 ### 1. Clone the repository
 ```bash
-git clone [https://github.com/teera-n/stock-briefing-agents.git](https://github.com/teera-n/stock-briefing-agents.git)
+git clone https://github.com/teera-n/stock-briefing-agents.git
 cd stock-briefing-agents
 ```
 
