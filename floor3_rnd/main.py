@@ -71,7 +71,20 @@ def _extract_json(raw: Any) -> dict[str, Any]:
     candidate = text[start : end + 1] if (start != -1 and end != -1 and end > start) else text
     candidate = re.sub(r",\s*([}\]])", r"\1", candidate)
 
-    parsed = json.loads(candidate)
+    for kwargs in (
+        {},
+        {"strict": False},
+    ):
+        try:
+            parsed = json.loads(candidate, **kwargs)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            continue
+
+    # Fallback: escape unescaped control characters (except \r\n handled by strict=False)
+    cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", " ", candidate)
+    parsed = json.loads(cleaned, strict=False)
     if not isinstance(parsed, dict):
         raise ValueError("Expected JSON object")
     return parsed
@@ -276,7 +289,7 @@ def _flush_status(statuses: dict[str, dict[str, Any]], floor_start: float) -> No
     repo = os.getenv("GITHUB_REPOSITORY", "")
     run_id = os.getenv("GITHUB_RUN_ID", "")
     if repo and run_id:
-        run_url = f"[https://github.com/](https://github.com/){repo}/actions/runs/{run_id}"
+        run_url = f"https://github.com/{repo}/actions/runs/{run_id}"
 
     update_floor_status(
         floor_num=3,
