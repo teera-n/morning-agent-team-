@@ -1651,6 +1651,7 @@
       requestShadowRefresh();
       renderHealthOnly(true);
       wakeRenderer(1200);
+      mountFounderOnly(currentView);
     });
 
     const controls = new OrbitControls(camera, renderer.domElement);
@@ -2589,6 +2590,41 @@
        BUILD MULTI-FLOOR AGENTS
        ============================================================ */
     const textureLoader = new THREE.TextureLoader();
+        let founderSprite = null;
+    let founderAspect = 0.8;
+
+    function mountFounderOnly(viewId) {
+      if (founderSprite) {
+        scene.remove(founderSprite);
+        founderSprite.material.map?.dispose();
+        founderSprite.material.dispose();
+        founderSprite = null;
+      }
+      if (viewId !== "campus" && viewId !== "floor-1") return;
+
+      const mat = new THREE.SpriteMaterial({ transparent: true, depthWrite: false });
+      founderSprite = new THREE.Sprite(mat);
+      founderSprite.name = "founder_ambient";
+      founderSprite.position.set(
+        ...(viewId === "campus" ? [-16.2, 1.35, 24.5] : [-15.6, 0.1, -6.2])
+      );
+      founderSprite.scale.set(...(viewId === "campus" ? [2.4, 3.0, 1] : [2.0, 2.5, 1]));
+      scene.add(founderSprite);
+
+      textureLoader.load("./assets/sprites/founder.png", (tex) => {
+        if (!founderSprite || founderSprite.material !== mat) { tex.dispose(); return; }
+        tex.colorSpace = THREE.SRGBColorSpace;
+        mat.map = tex;
+        mat.needsUpdate = true;
+        if (tex.image?.naturalHeight > 0) {
+          founderAspect = tex.image.naturalWidth / tex.image.naturalHeight;
+          const h = viewId === "campus" ? 3.0 : 2.5;
+          founderSprite.scale.set(h * founderAspect, h, 1);
+        }
+        wakeRenderer(400);
+      });
+    }
+
     let agent3DList = [];
     const particles3D = [];
     let buildGeneration = 0;
@@ -3298,6 +3334,7 @@
 
       if (currentView === "campus") {
         campusGroup.visible = true;
+        mountFounderOnly("campus");
         interiorGroup.visible = false;
         document.getElementById("panelCampus").classList.add("active");
         document.getElementById("hudHeaderTitle").textContent = "CAMPUS DIRECTORY";
@@ -3311,6 +3348,7 @@
 
         campusGroup.visible = false;
         interiorGroup.visible = true;
+        mountFounderOnly(currentView);
         [1, 2, 3].forEach((n) => { floorGroups[n].visible = n === fNum; });
 
         floorSignMat.map = floorSignTex[currentView];
