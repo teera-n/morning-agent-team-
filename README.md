@@ -70,6 +70,8 @@ flowchart LR
 
 ## Agent Roster & Campus Roadmap
 
+![NOWORK PARK Agent Roster](assets/agent-roster.jpeg)
+
 | Floor | Wing | Status | Agents / Scope |
 | :--- | :--- | :--- | :--- |
 | **`1F`** | **Market Briefing Wing** | **Active (5/5)** | `01 Carl` (Scout), `02 Shirone` (Quant), `03 Angie` (Analyst), `04 Karin` (Auditor), `05 Gewon` (Secretary) |
@@ -96,6 +98,7 @@ stock-briefing-agents/
 ├── .github/workflows/
 │   └── morning_briefing.yml   # Scheduled briefing + telemetry commit workflow
 ├── assets/
+│   ├── agent-roster.jpeg      # 5-agent team banner (Carl to Gewon)
 │   ├── briefing-sample.png    # Sample Discord briefing screenshot
 │   ├── dashboard-hq.png       # NOWORK PARK 3D campus screenshot
 │   ├── dashboard-1f.png       # 1F live replay & inspector screenshot
