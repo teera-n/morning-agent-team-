@@ -1982,10 +1982,27 @@
         new THREE.TextureLoader().load(
           COMPANY_CONFIG.logoUrl,
           (tex) => {
-            tex.colorSpace = THREE.SRGBColorSpace;
+            const img = tex.image;
+            const c = document.createElement("canvas");
+            c.width = 512;
+            c.height = 512;
+            const g = c.getContext("2d");
+            g.fillStyle = "#ffffff";
+            g.fillRect(0, 0, 512, 512);
+            const pad = 24;
+            const iw = img.naturalWidth || img.width;
+            const ih = img.naturalHeight || img.height;
+            const scale = Math.min((512 - pad * 2) / iw, (512 - pad * 2) / ih);
+            const w = iw * scale;
+            const h = ih * scale;
+            g.drawImage(img, (512 - w) / 2, (512 - h) / 2, w, h);
+            tex.dispose();
+            const composed = new THREE.CanvasTexture(c);
+            composed.colorSpace = THREE.SRGBColorSpace;
+            composed.anisotropy = 4;
             hasCustomLogoTexture = true;
             const prev = logoMaterial.map;
-            logoMaterial.map = tex;
+            logoMaterial.map = composed;
             logoMaterial.needsUpdate = true;
             if (prev) prev.dispose();
             wakeRenderer(500);
