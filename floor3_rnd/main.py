@@ -63,18 +63,21 @@ def _content_to_text(content: Any) -> str:
 
 
 def _repair_json_text(text: str) -> str:
-    import re
     s = text.strip()
-    # ตัด markdown fence ถ้าหลุดมา
     s = re.sub(r"^```(?:json)?\s*|\s*```$", "", s, flags=re.IGNORECASE | re.DOTALL).strip()
+    # ตัดคอมเมนต์แบบ // ทั้งบรรทัด และ /* ... */
+    s = re.sub(r"(?m)^\s*//.*$", "", s)
+    s = re.sub(r"/\*.*?\*/", "", s, flags=re.DOTALL)
     # ตัด trailing commas ก่อน } หรือ ]
     s = re.sub(r",\s*([}\]])", r"\1", s)
-    # ครอบ key ที่ไม่มี quotes ด้วย double quotes (เฉพาะระดับ property)
+    # ครอบ key ที่ไม่มี quotes ด้วย double quotes
     s = re.sub(r'([\{,]\s*)([A-Za-z_][A-Za-z0-9_-]*)(\s*:)', r'\1"\2"\3', s)
     return s
 
 
 def _extract_json(raw: Any) -> dict[str, Any]:
+    import ast
+
     text = _content_to_text(raw).strip()
     if text.startswith("```"):
         text = re.sub(r"^```(?:json)?\s*|\s*```$", "", text, flags=re.IGNORECASE | re.DOTALL).strip()
@@ -82,24 +85,70 @@ def _extract_json(raw: Any) -> dict[str, Any]:
     start = text.find("{")
     end = text.rfind("}")
     candidate = text[start : end + 1] if (start != -1 and end != -1 and end > start) else text
-    candidate = re.sub(r",\s*([}\]])", r"\1", candidate)
-
-    for kwargs in ({}, {"strict": False}):
-        try:
-            parsed = json.loads(candidate, **kwargs)
-            if isinstance(parsed, dict):
-                return parsed
-        except json.JSONDecodeError:
-            continue
-
     cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", " ", candidate)
+    repaired = _repair_json_text(cleaned)
+
+    last_err: Exception | None = None
+    for payload in (candidate, cleaned, repaired):
+        for kwargs in ({}, {"strict": False}):
+            try:
+                parsed = json.loads(payload, **kwargs)
+                if isinstance(parsed, dict):
+                    return parsed
+            except json.JSONDecodeError as exc:
+                last_err = exc
+        try:
+            idx = payload.find("{")
+            if idx != -1:
+                parsed, _ = json.JSONDecoder(strict=False).raw_decode(payload, idx)
+                if isinstance(parsed, dict):
+                    return parsed
+        except json.JSONDecodeError as exc:
+            last_err = exc
+
+    # Fallback สำหรับกรณีโมเดลตอบเป็น Python dict (single quotes / True / False / None)
     try:
-        parsed = json.loads(cleaned, strict=False)
+        py_like = re.sub(r"\btrue\b", "True", repaired)
+        py_like = re.sub(r"\bfalse\b", "False", py_like)
+        py_like = re.sub(r"\bnull\b", "None", py_like)
+        parsed = ast.literal_eval(py_like)
+        if isinstance(parsed, dict):
+            return parsed
     except Exception:
-        parsed = json.loads(_repair_json_text(cleaned), strict=False)
-    if not isinstance(parsed, dict):
-        raise ValueError("Expected JSON object")
-    return parsed
+        pass
+
+    snippet = ""
+    if isinstance(last_err, json.JSONDecodeError):
+        lo = max(0, last_err.pos - 120)
+        hi = min(len(repaired), last_err.pos + 120)
+        snippet = f" | near pos {last_err.pos}: {repaired[lo:hi]!r}"
+    raise ValueError(f"Invalid JSON from LLM: {last_err}{snippet}")
+
+
+def _invoke_json(llm: ChatGoogleGenerativeAI, messages: list[Any], label: str, max_attempts: int = 2) -> dict[str, Any]:
+    convo = list(messages)
+    last_exc: Exception | None = None
+    for attempt in range(1, max_attempts + 1):
+        resp = llm.invoke(convo)
+        raw_text = _content_to_text(resp.content)
+        try:
+            return _extract_json(raw_text)
+        except Exception as exc:
+            last_exc = exc
+            print(f"[3F] {label} JSON parse failed (attempt {attempt}/{max_attempts}): {exc}")
+            if attempt < max_attempts:
+                convo = list(messages) + [
+                    HumanMessage(
+                        content=(
+                            "Your previous output could not be parsed as strict JSON.\n"
+                            f"Error: {exc}\n"
+                            "Return ONLY a single valid RFC 8259 JSON object using double quotes. "
+                            "No markdown code fences, no comments, no trailing commas.\n"
+                            f"Broken output to fix:\n{raw_text[:4000]}"
+                        )
+                    )
+                ]
+    raise RuntimeError(f"{label} failed to return valid JSON after {max_attempts} attempts: {last_exc}")
 
 
 def _build_llm() -> ChatGoogleGenerativeAI:
@@ -171,11 +220,14 @@ def run_floor3_pipeline() -> None:
 
     # 02 CURATOR
     t0 = time.perf_counter()
-    cur_resp = llm.invoke([
-        SystemMessage(content=CURATOR_SYSTEM_PROMPT),
-        HumanMessage(content=json.dumps(candidates[:18], ensure_ascii=False)),
-    ])
-    curated = _extract_json(cur_resp.content)
+    curated = _invoke_json(
+        llm,
+        [
+            SystemMessage(content=CURATOR_SYSTEM_PROMPT),
+            HumanMessage(content=json.dumps(candidates[:18], ensure_ascii=False)),
+        ],
+        label="02 CURATOR",
+    )
     radar_items = curated.get("radar") or []
     lab_pick = curated.get("lab_pick") or {}
     mode = "prompt" if str(lab_pick.get("mode", "code")).lower() == "prompt" else "code"
