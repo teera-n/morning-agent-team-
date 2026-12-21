@@ -2637,7 +2637,7 @@
       founderSprite = root;
       scene.add(founderSprite);
 
-      textureLoader.load("./assets/sprites/founder.png", (tex) => {
+      textureLoader.load("./assets/sprites/founder.png?v=2", (tex) => {
         if (!founderSprite || founderSprite.userData.mesh !== mesh) { tex.dispose(); return; }
         tex.colorSpace = THREE.SRGBColorSpace;
         mat.map = tex;
