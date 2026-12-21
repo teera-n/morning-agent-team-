@@ -52,8 +52,15 @@ def ast_guard_python(code: str) -> tuple[bool, str]:
         elif isinstance(node, ast.Call):
             if isinstance(node.func, ast.Name) and node.func.id in FORBIDDEN_CALLS:
                 return False, f"Forbidden call: {node.func.id}"
-            if isinstance(node.func, ast.Attribute) and node.func.attr in {"system", "popen", "remove", "unlink", "rmtree"}:
-                return False, f"Forbidden attribute call: {node.func.attr}"
+            if isinstance(node.func, ast.Attribute):
+                if node.func.attr in {"system", "popen", "unlink", "rmtree"}:
+                    return False, f"Forbidden attribute call: {node.func.attr}"
+                if (
+                    node.func.attr == "remove"
+                    and isinstance(node.func.value, ast.Name)
+                    and node.func.value.id in {"os", "posix", "nt"}
+                ):
+                    return False, f"Forbidden attribute call: {node.func.value.id}.remove"
 
     return True, "AST check passed"
 

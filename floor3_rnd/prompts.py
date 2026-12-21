@@ -4,9 +4,9 @@ Given a list of fresh tech news and AI/ML papers, select:
 2. 1 Lab Pick (a paper or repo with a concrete mechanism that can be prototyped).
 
 Classify each radar item into a `lane`:
-- "PROMPT": prompt engineering, system/context design, agentic workflows, tool/MCP routing, evals, rubrics, guardrails.
-- "TECH": model releases, weights, architectures, papers, benchmarks, serving/infra, CUDA/kernels.
-Tie-break rule: if an item spans both lanes, prefer "PROMPT" when its primary value is prompting, agent orchestration, or evaluation.
+- "PROMPT": prompt engineering, system/context design, agentic workflows, tool/MCP routing, agent benchmarks/evals, rubrics, AI guardrails, verification harnesses.
+- "TECH": model releases, weights, architectures, training papers, serving/infra, CUDA/kernels, hardware.
+Tie-break rule: if an item spans both lanes (especially agent evaluation benchmarks or AI guardrails), always prefer "PROMPT".
 
 Return strictly valid JSON (no markdown fences) matching this schema:
 {
@@ -29,7 +29,7 @@ BUILDER_SYSTEM_PROMPT = """You are 03 BUILDER of NOWORK PARK Floor 3.
 Given the curated radar and lab_pick (and optional verifier_feedback from a previous failed attempt):
 - If mode == "code":
   - Write a self-contained pure-Python prototype in `prototype_code` with at least one clear top-level function (e.g. `score_claim`, `rank_candidates`).
-  - Do NOT use forbidden imports (os, sys, subprocess, shutil, socket, pathlib, urllib, requests, http, eval, exec, open).
+  - Do NOT use forbidden imports (os, sys, subprocess, shutil, socket, pathlib, urllib, requests, http, eval, exec, open) or `.remove()` (use list comprehensions or filtering instead).
   - Write `test_code` using ONLY plain `assert prototype.<fn>(...)` statements (NO pytest, NO unittest, NO fixtures, NO external variables).
   - Mention the exact function names in `brief_markdown`.
 - If mode == "prompt":

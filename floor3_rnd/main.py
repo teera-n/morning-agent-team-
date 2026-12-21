@@ -290,7 +290,8 @@ def run_floor3_pipeline() -> None:
     if prompt_items:
         for r in prompt_items[:4]:
             src_tag = str(r.get("tag") or "Prompt").strip()
-            discord_lines.append(f"• {r.get('title', '')} (`{src_tag}`) — {r.get('url', '')}")
+            url = str(r.get("url") or "").strip()
+            discord_lines.append(f"• {r.get('title', '')} (`{src_tag}`) — <{url}>" if url else f"• {r.get('title', '')} (`{src_tag}`)")
     else:
         discord_lines.append("• — ไม่มีรายการใหม่")
 
@@ -298,7 +299,8 @@ def run_floor3_pipeline() -> None:
     if tech_items:
         for r in tech_items[:4]:
             src_tag = str(r.get("tag") or "Tech").strip()
-            discord_lines.append(f"• {r.get('title', '')} (`{src_tag}`) — {r.get('url', '')}")
+            url = str(r.get("url") or "").strip()
+            discord_lines.append(f"• {r.get('title', '')} (`{src_tag}`) — <{url}>" if url else f"• {r.get('title', '')} (`{src_tag}`)")
     else:
         discord_lines.append("• — ไม่มีรายการใหม่")
 
