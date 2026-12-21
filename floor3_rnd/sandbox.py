@@ -83,6 +83,7 @@ def run_python_prototype_sandbox(
         tmp_path = Path(tmpdir)
         (tmp_path / "prototype.py").write_text(prototype_code, encoding="utf-8")
         runner_code = (
+            f"import sys; sys.path.insert(0, {str(tmp_path)!r})\n"
             "import prototype\n"
             + test_code
             + "\nprint('SANDBOX_TESTS_OK')\n"
@@ -107,10 +108,12 @@ def run_python_prototype_sandbox(
         err = (proc.stderr or "").strip()
         if proc.returncode == 0 and "SANDBOX_TESTS_OK" in out:
             return SandboxResult(True, "ok", "Sandbox prototype & tests passed", out[-1000:], err[-1000:])
+        err_lines = [ln.strip() for ln in (err or out).splitlines() if ln.strip()]
+        tail_msg = err_lines[-1] if err_lines else "no error output"
         return SandboxResult(
             False,
             "exec",
-            f"Sandbox failed (exit={proc.returncode})",
+            f"Sandbox failed (exit={proc.returncode}): {tail_msg[:200]}",
             out[-1000:],
             (err or out)[-1200:],
         )
