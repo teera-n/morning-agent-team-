@@ -2730,7 +2730,7 @@
         });
         const spriteMesh = new THREE.Mesh(geoAgentPlane, spriteMat);
         spriteMesh.scale.set(2.4, 3.05, 1);
-        spriteMesh.userData = { aspect: 0.8 };
+        spriteMesh.userData = { aspect: 0.8, hasSpriteImage: false };
         root.add(spriteMesh);
 
         if (agData.sprite) {
@@ -2741,6 +2741,7 @@
               tex.colorSpace = THREE.SRGBColorSpace;
               spriteMat.map = tex;
               spriteMat.needsUpdate = true;
+              spriteMesh.userData.hasSpriteImage = true;
               fallbackTex.dispose();
               if (tex.image && tex.image.naturalHeight > 0) {
                 const aspect = tex.image.naturalWidth / tex.image.naturalHeight;
@@ -3225,7 +3226,8 @@
 
         const aspect = ag.spriteMesh.userData.aspect || 0.8;
         const drawH = 3.05 + breath;
-        ag.spriteMesh.scale.set(drawH * aspect * ag.facingSign, drawH, 1);
+        const flipX = ag.spriteMesh.userData.hasSpriteImage ? ag.facingSign : 1;
+        ag.spriteMesh.scale.set(drawH * aspect * flipX, drawH, 1);
         ag.spriteMesh.position.y = hop;
         ag.spriteMesh.rotation.z = tilt;
 
@@ -3364,6 +3366,8 @@
       ["panelCampus", "panelAgent", "panelExpansion"].forEach((id) => {
         document.getElementById(id).classList.remove("active");
       });
+
+      syncTickersVisibility();
 
       if (currentView === "campus") {
         campusGroup.visible = true;
@@ -3669,6 +3673,13 @@
         chip.textContent = String(t);
         tickersWrap.appendChild(chip);
       });
+      syncTickersVisibility();
+    }
+
+    function syncTickersVisibility() {
+      const tw = document.getElementById("tickersWrap");
+      if (!tw) return;
+      tw.style.display = (currentView === "floor-2" || currentView === "floor-3") ? "none" : "";
     }
 
     function syncBottomDockHeightVar() {
