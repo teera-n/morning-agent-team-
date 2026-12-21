@@ -61,6 +61,19 @@ def _content_to_text(content: Any) -> str:
     return str(content or "")
 
 
+
+def _repair_json_text(text: str) -> str:
+    import re
+    s = text.strip()
+    # ตัด markdown fence ถ้าหลุดมา
+    s = re.sub(r"^```(?:json)?\s*|\s*```$", "", s, flags=re.IGNORECASE | re.DOTALL).strip()
+    # ตัด trailing commas ก่อน } หรือ ]
+    s = re.sub(r",\s*([}\]])", r"\1", s)
+    # ครอบ key ที่ไม่มี quotes ด้วย double quotes (เฉพาะระดับ property)
+    s = re.sub(r'([\{,]\s*)([A-Za-z_][A-Za-z0-9_-]*)(\s*:)', r'\1"\2"\3', s)
+    return s
+
+
 def _extract_json(raw: Any) -> dict[str, Any]:
     text = _content_to_text(raw).strip()
     if text.startswith("```"):
@@ -80,7 +93,10 @@ def _extract_json(raw: Any) -> dict[str, Any]:
             continue
 
     cleaned = re.sub(r"[\x00-\x08\x0b\x0c\x0e-\x1f]", " ", candidate)
-    parsed = json.loads(cleaned, strict=False)
+    try:
+        parsed = json.loads(cleaned, strict=False)
+    except Exception:
+        parsed = json.loads(_repair_json_text(cleaned), strict=False)
     if not isinstance(parsed, dict):
         raise ValueError("Expected JSON object")
     return parsed
