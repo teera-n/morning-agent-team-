@@ -33,14 +33,14 @@ from shared.status_writer import update_floor_status
 ROOT_DIR = Path(__file__).resolve().parent.parent
 RESEARCH_DIR = ROOT_DIR / "research-notes"
 MAX_VERIFY_ATTEMPTS = 3
-DISPATCH_CHANNEL = "#ai-rnd-lab"
+DISPATCH_CHANNEL = "#3f-ai-rnd-lab"
 
 FLOOR3_AGENTS_TEMPLATE = [
-    {"step": "01", "id": "f3-radar", "name": "Nova", "role": "RADAR", "portrait": "./assets/portraits/nova.png", "sprite": "./assets/sprites/nova-chibi.png"},
-    {"step": "02", "id": "f3-curator", "name": "Cipher", "role": "CURATOR", "portrait": "./assets/portraits/cipher.png", "sprite": "./assets/sprites/cipher-chibi.png"},
-    {"step": "03", "id": "f3-builder", "name": "Forge", "role": "BUILDER", "portrait": "./assets/portraits/forge.png", "sprite": "./assets/sprites/forge-chibi.png"},
-    {"step": "04", "id": "f3-verifier", "name": "Aegis", "role": "VERIFIER", "portrait": "./assets/portraits/aegis.png", "sprite": "./assets/sprites/aegis-chibi.png"},
-    {"step": "05", "id": "f3-archivist", "name": "Scribe", "role": "ARCHIVIST", "portrait": "./assets/portraits/scribe.png", "sprite": "./assets/sprites/scribe-chibi.png"},
+    {"step": "01", "id": "f3-radar", "name": "Kyle", "role": "RADAR", "portrait": "./assets/portraits/kyle.png", "sprite": "./assets/sprites/kyle-chibi.png"},
+    {"step": "02", "id": "f3-curator", "name": "Nami", "role": "CURATOR", "portrait": "./assets/portraits/nami.png", "sprite": "./assets/sprites/nami-chibi.png"},
+    {"step": "03", "id": "f3-builder", "name": "Leo", "role": "BUILDER", "portrait": "./assets/portraits/leo.png", "sprite": "./assets/sprites/leo-chibi.png"},
+    {"step": "04", "id": "f3-verifier", "name": "Som", "role": "VERIFIER", "portrait": "./assets/portraits/som.png", "sprite": "./assets/sprites/som-chibi.png"},
+    {"step": "05", "id": "f3-archivist", "name": "Nayeon", "role": "ARCHIVIST", "portrait": "./assets/portraits/nayeon.png", "sprite": "./assets/sprites/nayeon-chibi.png"},
 ]
 
 
