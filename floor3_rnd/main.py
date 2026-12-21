@@ -286,7 +286,7 @@ def run_floor3_pipeline() -> None:
     prompt_items = [r for r in radar_items[:8] if _classify_rnd_lane(r) == "PROMPT"]
     tech_items = [r for r in radar_items[:8] if _classify_rnd_lane(r) != "PROMPT"]
 
-    discord_lines = [f"[3F — AI R&D LAB — {date_str}] `{badge}`", "", "[3F — PROMPT]"]
+    discord_lines = [f"[3F — AI R&D LAB — {date_str}] `{badge}`", "", "[PROMPT]"]
     if prompt_items:
         for r in prompt_items[:4]:
             src_tag = str(r.get("tag") or "Prompt").strip()
@@ -294,7 +294,7 @@ def run_floor3_pipeline() -> None:
     else:
         discord_lines.append("• — ไม่มีรายการใหม่")
 
-    discord_lines.extend(["", "[3F — TECH]"])
+    discord_lines.extend(["", "[TECH]"])
     if tech_items:
         for r in tech_items[:4]:
             src_tag = str(r.get("tag") or "Tech").strip()
