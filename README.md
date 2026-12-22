@@ -93,7 +93,7 @@ flowchart LR
 - **Hardened LLM JSON Parsing (`3F`):** Combines deterministic text repair (`_repair_json_text`), `json.JSONDecoder(strict=False).raw_decode`, and `ast.literal_eval` fallbacks with a retry loop (`_invoke_json`, `max_attempts=2`) that feeds parse errors back to the model.
 - **Interactive 3D Agent Campus (`NOWORK PARK`):** Visualizes agent handoffs, per-step latency, custom portraits, transparent chibi sprites, and run logs directly on GitHub Pages with campus (`HQ`) and floor (`1F`–`3F`) navigation.
 - **Smart Discord Delivery:** Splits long Markdown reports under Discord's 2,000-character limit (`1F`), separates `[PROMPT]` / `[TECH]` lanes with reachability checks (`3F`), and suppresses noisy link embed previews.
-- **Peak-Aware Cloud Automation:** Runs `1F` at `07:10 ICT` (`10 0 * * 2-6` UTC, Tue–Sat) and `3F` at `06:47 ICT` (`47 23 * * 0,2,5` UTC, Mon/Wed/Sat) to avoid `00:00 UTC` GitHub Actions queue spikes.
+- **Peak-Aware Cloud Automation:** Runs `1F` at `07:23 ICT` (`23 0 * * 2-6` UTC, Tue–Sat) and `3F` at `06:47 ICT` (`47 23 * * 0,2,5` UTC, Mon/Wed/Sat, `Asia/Bangkok` dates) under a shared `nowork-park-pipeline` concurrency group to avoid `00:00 UTC` spikes and `docs/status.json` conflicts.
 
 ---
 
@@ -121,7 +121,7 @@ flowchart LR
 - **Verification Sandbox:** Python `ast` guard + isolated subprocess execution (`python -I`)
 - **3D Dashboard & Hosting:** Three.js via CDN (import maps, Safari 16.4+), Vanilla JS (`docs/index.html`) with a text fallback if WebGL/CDN is unavailable, GitHub Pages
 - **Notification:** Discord Webhooks
-- **Automation & CI/CD:** GitHub Actions (Python 3.11)
+- **Automation & CI/CD:** GitHub Actions (Python 3.11 for `3F`, Python 3.12 for `1F`)
 
 ---
 
@@ -130,7 +130,7 @@ flowchart LR
 ```text
 stock-briefing-agents/
 ├── .github/workflows/
-│   ├── morning_briefing.yml   # 1F scheduled briefing (07:10 ICT Tue–Sat)
+│   ├── morning_briefing.yml   # 1F scheduled briefing (07:23 ICT Tue–Sat)
 │   └── floor3_rnd.yml         # 3F AI R&D Lab workflow (06:47 ICT Mon/Wed/Sat)
 ├── assets/
 │   ├── 3f-noworkgroup.jpeg    # 3F 5-agent team banner (Kyle to Nayeon)
