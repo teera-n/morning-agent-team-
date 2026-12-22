@@ -1,5 +1,7 @@
 # agents.py
+import math
 import os
+import time
 from concurrent.futures import ThreadPoolExecutor
 import yfinance as yf
 from dotenv import load_dotenv
@@ -12,7 +14,8 @@ from state import AgentState, Directive, DispatchPlan
 
 load_dotenv()
 
-llm = ChatGoogleGenerativeAI(model="gemini-helium", temperature=0.2)
+MODEL_NAME = os.getenv("GEMINI_MODEL") or "gemini-helium"
+llm = ChatGoogleGenerativeAI(model=MODEL_NAME, temperature=0.2)
 tavily = TavilyClient(api_key=os.getenv("TAVILY_API_KEY"))
 
 
@@ -28,6 +31,35 @@ def extract_text(content) -> str:
     return str(content)
 
 
+def invoke_with_retry(chain, payload: dict, node_name: str, max_attempts: int = 5):
+    """รัน LLM พร้อม exponential backoff กัน 503 UNAVAILABLE / 429 rate limit"""
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return chain.invoke(payload)
+        except Exception as e:
+            err_msg = str(e).lower()
+            is_transient = any(
+                k in err_msg
+                for k in (
+                    "503",
+                    "429",
+                    "unavailable",
+                    "resource_exhausted",
+                    "high demand",
+                    "overloaded",
+                    "timeout",
+                )
+            )
+            if not is_transient or attempt == max_attempts:
+                raise
+            wait_sec = 5 * (2 ** (attempt - 1))
+            print(
+                f"[{node_name}] Transient LLM error (attempt {attempt}/{max_attempts}): "
+                f"{e} -> retrying in {wait_sec}s..."
+            )
+            time.sleep(wait_sec)
+
+
 BENCHMARK_PROXIES = {
     "^GSPC": "SPY",
     "^NDX": "QQQ",
@@ -36,87 +68,111 @@ BENCHMARK_PROXIES = {
 
 
 def fetch_benchmark_data(symbol: str, label: str) -> str:
-    """ดึงราคาปิดและ % Change ของดัชนีอ้างอิง พร้อม retry และ fallback proxy"""
+    """ดึงราคาปิดและ % Change ของดัชนีอ้างอิง พร้อมแยก try/except, retry, fast_info และ fallback proxy"""
     def _read_close_pair(sym: str):
-        for period in ("10d", "1mo"):
-            hist = yf.Ticker(sym).history(period=period, auto_adjust=True)
-            if hist is None or hist.empty or "Close" not in hist:
-                continue
-            closes = hist["Close"].dropna()
-            if len(closes) >= 2:
-                latest = float(closes.iloc[-1])
-                prev = float(closes.iloc[-2])
-                if prev != 0:
-                    pct_1d = ((latest - prev) / prev) * 100
-                    last_date = closes.index[-1].strftime("%Y-%m-%d")
-                    return latest, pct_1d, last_date
+        for attempt in range(2):
+            try:
+                ticker_obj = yf.Ticker(sym)
+                for period in ("10d", "1mo"):
+                    hist = ticker_obj.history(period=period, auto_adjust=True)
+                    if hist is None or hist.empty or "Close" not in hist:
+                        continue
+                    closes = hist["Close"].dropna()
+                    if len(closes) >= 2:
+                        latest = float(closes.iloc[-1])
+                        prev = float(closes.iloc[-2])
+                        if prev != 0 and not math.isnan(latest) and not math.isnan(prev):
+                            pct_1d = ((latest - prev) / prev) * 100
+                            last_date = closes.index[-1].strftime("%Y-%m-%d")
+                            return latest, pct_1d, last_date
+
+                fi = ticker_obj.fast_info
+                last_p = getattr(fi, "last_price", None)
+                prev_p = getattr(fi, "previous_close", None)
+                if last_p and prev_p and prev_p != 0:
+                    last_p = float(last_p)
+                    prev_p = float(prev_p)
+                    if not math.isnan(last_p) and not math.isnan(prev_p):
+                        pct_1d = ((last_p - prev_p) / prev_p) * 100
+                        return last_p, pct_1d, "latest"
+            except Exception as e:
+                print(f"[BENCHMARK] {sym} attempt {attempt + 1} failed: {e}")
+
+            if attempt == 0:
+                time.sleep(1.5)
         return None
 
-    try:
-        primary = _read_close_pair(symbol)
-        if primary:
-            latest, pct_1d, last_date = primary
-            return f"- {label}: {latest:,.2f} ({pct_1d:+.2f}%) [as of {last_date}]"
+    primary = _read_close_pair(symbol)
+    if primary:
+        latest, pct_1d, last_date = primary
+        return f"- {label}: {latest:,.2f} ({pct_1d:+.2f}%) [as of {last_date}]"
 
-        proxy = BENCHMARK_PROXIES.get(symbol)
-        if proxy:
-            fallback = _read_close_pair(proxy)
-            if fallback:
-                latest, pct_1d, last_date = fallback
-                return f"- {label} ({proxy} proxy): {latest:,.2f} ({pct_1d:+.2f}%) [as of {last_date}]"
+    proxy = BENCHMARK_PROXIES.get(symbol)
+    if proxy:
+        fallback = _read_close_pair(proxy)
+        if fallback:
+            latest, pct_1d, last_date = fallback
+            return f"- {label} ({proxy} proxy): {latest:,.2f} ({pct_1d:+.2f}%) [as of {last_date}]"
 
-        return f"- {label} ({symbol}): Unavailable"
-    except Exception as e:
-        return f"- {label}: Error ({e})"
+    return f"- {label} ({symbol}): Unavailable"
 
 
 def fetch_stock_data(ticker: str) -> str:
     """ดึงราคาปิดจริง, 1D%, 5D%, Relative Volume และเทียบ Watchlist Targets"""
-    try:
-        hist = yf.Ticker(ticker).history(period="1mo")
-        if hist.empty or len(hist) < 2:
-            return f"- {ticker}: Price data unavailable"
+    last_err = None
+    for attempt in range(2):
+        try:
+            hist = yf.Ticker(ticker).history(period="1mo")
+            if hist is None or hist.empty or len(hist) < 2:
+                if attempt == 0:
+                    time.sleep(1.5)
+                    continue
+                return f"- {ticker}: Price data unavailable"
 
-        latest_close = float(hist["Close"].iloc[-1])
-        prev_close = float(hist["Close"].iloc[-2])
-        pct_1d = ((latest_close - prev_close) / prev_close) * 100
-        last_date = hist.index[-1].strftime("%Y-%m-%d")
+            latest_close = float(hist["Close"].iloc[-1])
+            prev_close = float(hist["Close"].iloc[-2])
+            pct_1d = ((latest_close - prev_close) / prev_close) * 100
+            last_date = hist.index[-1].strftime("%Y-%m-%d")
 
-        # 5-day trend
-        pct_5d_str = ""
-        if len(hist) >= 6:
-            close_5d = float(hist["Close"].iloc[-6])
-            pct_5d = ((latest_close - close_5d) / close_5d) * 100
-            pct_5d_str = f" | 5D: {pct_5d:+.2f}%"
+            # 5-day trend
+            pct_5d_str = ""
+            if len(hist) >= 6:
+                close_5d = float(hist["Close"].iloc[-6])
+                pct_5d = ((latest_close - close_5d) / close_5d) * 100
+                pct_5d_str = f" | 5D: {pct_5d:+.2f}%"
 
-        # Relative volume vs 20D average
-        vol_str = ""
-        if "Volume" in hist.columns and len(hist) >= 5:
-            latest_vol = float(hist["Volume"].iloc[-1])
-            avg_vol = float(hist["Volume"].iloc[:-1].tail(20).mean())
-            if avg_vol > 0 and latest_vol > 0:
-                rel_vol = latest_vol / avg_vol
-                vol_str = f" | Vol: {rel_vol:.2f}x avg"
+            # Relative volume vs 20D average
+            vol_str = ""
+            if "Volume" in hist.columns and len(hist) >= 5:
+                latest_vol = float(hist["Volume"].iloc[-1])
+                avg_vol = float(hist["Volume"].iloc[:-1].tail(20).mean())
+                if avg_vol > 0 and latest_vol > 0:
+                    rel_vol = latest_vol / avg_vol
+                    vol_str = f" | Vol: {rel_vol:.2f}x avg"
 
-        line = (
-            f"- {ticker}: Close ${latest_close:.2f} ({pct_1d:+.2f}%)"
-            f"{pct_5d_str}{vol_str} [as of {last_date}]"
-        )
+            line = (
+                f"- {ticker}: Close ${latest_close:.2f} ({pct_1d:+.2f}%)"
+                f"{pct_5d_str}{vol_str} [as of {last_date}]"
+            )
 
-        if ticker in WATCHLIST_TARGETS:
-            targets = sorted(WATCHLIST_TARGETS[ticker], reverse=True)
-            hit = [t for t in targets if latest_close <= t]
-            if hit:
-                hit_str = ", ".join(f"${t}" for t in hit)
-                line += f" | TARGET ALERT: HIT {hit_str}"
-            else:
-                nearest = max(targets)
-                gap_pct = ((latest_close - nearest) / nearest) * 100
-                line += f" | Targets {targets}: +{gap_pct:.2f}% above nearest (${nearest})"
+            if ticker in WATCHLIST_TARGETS:
+                targets = sorted(WATCHLIST_TARGETS[ticker], reverse=True)
+                hit = [t for t in targets if latest_close <= t]
+                if hit:
+                    hit_str = ", ".join(f"${t}" for t in hit)
+                    line += f" | TARGET ALERT: HIT {hit_str}"
+                else:
+                    nearest = max(targets)
+                    gap_pct = ((latest_close - nearest) / nearest) * 100
+                    line += f" | Targets {targets}: +{gap_pct:.2f}% above nearest (${nearest})"
 
-        return line
-    except Exception as e:
-        return f"- {ticker}: Price fetch error ({e})"
+            return line
+        except Exception as e:
+            last_err = e
+            if attempt == 0:
+                time.sleep(1.5)
+
+    return f"- {ticker}: Price fetch error ({last_err})"
 
 
 def fetch_ticker_news(ticker: str) -> str:
@@ -187,10 +243,11 @@ Respond strictly in English."""),
         ("human", "Date: {date}\nUser Request: {input}")
     ])
     chain = prompt | llm.with_structured_output(Directive)
-    result = chain.invoke({
-        "date": state["current_date"],
-        "input": state["user_input"],
-    })
+    result = invoke_with_retry(
+        chain,
+        {"date": state["current_date"], "input": state["user_input"]},
+        "DIRECTOR",
+    )
     return {"directive": result.model_dump()}
 
 
@@ -209,7 +266,7 @@ Select the single best agent and output reasoning/instructions strictly in Engli
         ("human", "Director's Directive: {directive}")
     ])
     chain = prompt | llm.with_structured_output(DispatchPlan)
-    result = chain.invoke({"directive": state["directive"]})
+    result = invoke_with_retry(chain, {"directive": state["directive"]}, "ORCHESTRATOR")
 
     print(f"   -> Routed to: {result.assigned_worker.upper()}")
     return {"dispatch_plan": result.model_dump()}
@@ -223,7 +280,7 @@ def market_intel_node(state: AgentState):
 
     all_stocks = state["portfolio_stocks"] + state["watchlist_stocks"]
 
-    with ThreadPoolExecutor(max_workers=8) as executor:
+    with ThreadPoolExecutor(max_workers=4) as executor:
         bench_futures = [
             executor.submit(fetch_benchmark_data, sym, name)
             for sym, name in BENCHMARKS.items()
@@ -237,6 +294,7 @@ def market_intel_node(state: AgentState):
         news_block = "\n".join(f.result() for f in news_futures)
         macro_block = macro_future.result()
 
+    print("   -> Benchmarks collected:\n" + benchmark_block)
     print("   -> All market & news feeds collected. Analyzing...")
 
     prompt = ChatPromptTemplate.from_messages([
@@ -269,15 +327,19 @@ Verified Stock Data (Yahoo Finance):
 {news_data}""")
     ])
     chain = prompt | llm
-    result = chain.invoke({
-        "instruction": state["dispatch_plan"]["task_instruction"],
-        "portfolio": ", ".join(state["portfolio_stocks"]),
-        "watchlist": ", ".join(state["watchlist_stocks"]),
-        "benchmarks": benchmark_block,
-        "price_data": price_block,
-        "macro_news": macro_block,
-        "news_data": news_block,
-    })
+    result = invoke_with_retry(
+        chain,
+        {
+            "instruction": state["dispatch_plan"]["task_instruction"],
+            "portfolio": ", ".join(state["portfolio_stocks"]),
+            "watchlist": ", ".join(state["watchlist_stocks"]),
+            "benchmarks": benchmark_block,
+            "price_data": price_block,
+            "macro_news": macro_block,
+            "news_data": news_block,
+        },
+        "MARKET_INTEL",
+    )
     return {"worker_output": extract_text(result.content)}
 
 
@@ -291,7 +353,11 @@ def core_ops_node(state: AgentState):
         ("human", "{instruction}")
     ])
     chain = prompt | llm
-    result = chain.invoke({"instruction": state["dispatch_plan"]["task_instruction"]})
+    result = invoke_with_retry(
+        chain,
+        {"instruction": state["dispatch_plan"]["task_instruction"]},
+        "CORE_OPS",
+    )
     return {"worker_output": extract_text(result.content)}
 
 
@@ -332,9 +398,13 @@ Analyst Output:
 {worker_output}""")
     ])
     chain = prompt | llm
-    result = chain.invoke({
-        "date": state["current_date"],
-        "criteria": state["directive"]["quality_criteria"],
-        "worker_output": state["worker_output"],
-    })
+    result = invoke_with_retry(
+        chain,
+        {
+            "date": state["current_date"],
+            "criteria": state["directive"]["quality_criteria"],
+            "worker_output": state["worker_output"],
+        },
+        "SYNTHESIZER",
+    )
     return {"final_report": extract_text(result.content)}
