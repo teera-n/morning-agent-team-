@@ -4,6 +4,7 @@ import json
 import os
 import re
 import time
+from zoneinfo import ZoneInfo
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -225,7 +226,7 @@ def run_floor3_pipeline() -> None:
         msg = "No new HN/HF/arXiv items since last run."
         statuses["02"]["summary"] = msg
         if notify_on_empty and webhook:
-            date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+            date_str = datetime.now(ZoneInfo("Asia/Bangkok")).strftime("%Y-%m-%d")
             ok, detail = _post_discord_webhook(webhook, f"**[3F // AI R&D LAB — {date_str}]** {msg}")
             print(f"[3F] Discord empty-run notify: ok={ok} ({detail})")
         else:
@@ -340,7 +341,7 @@ def run_floor3_pipeline() -> None:
 
     # 05 ARCHIVIST
     ta = time.perf_counter()
-    date_str = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    date_str = datetime.now(ZoneInfo("Asia/Bangkok")).strftime("%Y-%m-%d")
     out_dir = RESEARCH_DIR / f"{date_str}-{slug}"
     out_dir.mkdir(parents=True, exist_ok=True)
 
