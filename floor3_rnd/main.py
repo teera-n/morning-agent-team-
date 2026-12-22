@@ -125,11 +125,26 @@ def _extract_json(raw: Any) -> dict[str, Any]:
     raise ValueError(f"Invalid JSON from LLM: {last_err}{snippet}")
 
 
+def _invoke_llm_with_retry(llm: ChatGoogleGenerativeAI, messages: list[Any], label: str, max_attempts: int = 5):
+    retryable = ("503", "429", "unavailable", "resource_exhausted", "overloaded", "timeout", "timed out", "deadline", "connection")
+    for attempt in range(1, max_attempts + 1):
+        try:
+            return llm.invoke(messages)
+        except Exception as exc:
+            msg = str(exc).lower()
+            if attempt < max_attempts and any(k in msg for k in retryable):
+                wait_sec = min(2 ** attempt, 30)
+                print(f"[3F] {label} transient LLM error (attempt {attempt}/{max_attempts}): {exc} -> retrying in {wait_sec}s...")
+                time.sleep(wait_sec)
+                continue
+            raise
+
+
 def _invoke_json(llm: ChatGoogleGenerativeAI, messages: list[Any], label: str, max_attempts: int = 2) -> dict[str, Any]:
     convo = list(messages)
     last_exc: Exception | None = None
     for attempt in range(1, max_attempts + 1):
-        resp = llm.invoke(convo)
+        resp = _invoke_llm_with_retry(llm, convo, label)
         raw_text = _content_to_text(resp.content)
         try:
             return _extract_json(raw_text)
@@ -152,7 +167,7 @@ def _invoke_json(llm: ChatGoogleGenerativeAI, messages: list[Any], label: str, m
 
 
 def _build_llm() -> ChatGoogleGenerativeAI:
-    model_name = os.getenv("GEMINI_MODEL", "gemini-3.5-flash-lite")
+    model_name = (os.getenv("GEMINI_MODEL") or "").strip() or "gemini-3.5-flash-lite"
     return ChatGoogleGenerativeAI(model=model_name)
 
 
