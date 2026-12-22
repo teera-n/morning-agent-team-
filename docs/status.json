@@ -1,9 +1,9 @@
 {
   "system_name": "stock-briefing-agents",
   "version": "1.0.0",
-  "last_run": "2026-12-22T06:42:28.032456+00:00",
-  "overall_status": "failed",
-  "total_duration_sec": 95.38,
+  "last_run": "2026-12-22T15:23:25+07:00",
+  "overall_status": "operational",
+  "total_duration_sec": 465.48,
   "dispatch_target": "#stock-news",
   "tickers": [
     "NVDA",
@@ -13,7 +13,7 @@
     "META",
     "AAPL"
   ],
-  "run_url": "[https://github.com/](https://github.com/)teera-n/stock-briefing-agents/actions/runs/50992661695",
+  "run_url": "https://github.com/teera-n/stock-briefing-agents/actions/runs/51008529182",
   "agents": [
     {
       "step": "01",
@@ -24,7 +24,7 @@
       "portrait": "./assets/portraits/carl.png",
       "sprite": "./assets/sprites/carl-chibi.png",
       "status": "done",
-      "duration_sec": 18.38,
+      "duration_sec": 319.72,
       "summary": "Analyzed briefing objective & set execution plan"
     },
     {
@@ -35,9 +35,9 @@
       "role": "QUANT",
       "portrait": "./assets/portraits/shirone.png",
       "sprite": "./assets/sprites/shirone-chibi.png",
-      "status": "error",
-      "duration_sec": 43.9,
-      "summary": "Error: GoogleAPIError: 503 UNAVAILABLE. {'error': {'code': 503, 'message': 'This model is currently experiencing high demand. Spikes in demand are usually temporar"
+      "status": "done",
+      "duration_sec": 5.34,
+      "summary": "Routed task to worker: market_intel"
     },
     {
       "step": "03",
@@ -47,9 +47,9 @@
       "role": "ANALYST",
       "portrait": "./assets/portraits/angie.png",
       "sprite": "./assets/sprites/angie-chibi.png",
-      "status": "skipped",
-      "duration_sec": 0.0,
-      "summary": "Waiting for previous step"
+      "status": "done",
+      "duration_sec": 55.55,
+      "summary": "Fetched prices, benchmarks & 24h news for 6 tickers"
     },
     {
       "step": "04",
@@ -59,9 +59,9 @@
       "role": "AUDITOR",
       "portrait": "./assets/portraits/karin.png",
       "sprite": "./assets/sprites/karin-chibi.png",
-      "status": "skipped",
-      "duration_sec": 0.0,
-      "summary": "Waiting for previous step"
+      "status": "done",
+      "duration_sec": 49.95,
+      "summary": "Compiled & audited briefing (3,818 chars)"
     },
     {
       "step": "05",
@@ -71,9 +71,9 @@
       "role": "SECRETARY",
       "portrait": "./assets/portraits/gewon.png",
       "sprite": "./assets/sprites/gewon-chibi.png",
-      "status": "skipped",
-      "duration_sec": 0.0,
-      "summary": "Waiting for previous step",
+      "status": "done",
+      "duration_sec": 1.83,
+      "summary": "Dispatched formatted briefing to #stock-news",
       "dispatch_target": "#stock-news"
     },
     {
@@ -143,6 +143,6 @@
   },
   "floor_durations_sec": {
     "3": 33.09,
-    "1": 62.29
+    "1": 432.39
   }
 }
