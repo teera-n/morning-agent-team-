@@ -1,9 +1,9 @@
 {
   "system_name": "stock-briefing-agents",
   "version": "1.0.0",
-  "last_run": "2026-12-22T16:48:31+07:00",
+  "last_run": "2026-12-22T17:36:31.612703+00:00",
   "overall_status": "operational",
-  "total_duration_sec": 115.96,
+  "total_duration_sec": 103.12,
   "dispatch_target": "#stock-news",
   "tickers": [
     "NVDA",
@@ -13,7 +13,7 @@
     "META",
     "AAPL"
   ],
-  "run_url": "https://github.com/teera-n/stock-briefing-agents/actions/runs/51025923163",
+  "run_url": "[https://github.com/](https://github.com/)teera-n/stock-briefing-agents/actions/runs/51124803034",
   "agents": [
     {
       "step": "01",
@@ -85,8 +85,8 @@
       "sprite": "./assets/sprites/kyle-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 3.62,
-      "summary": "Scanned 35 items -> 35 fresh candidates"
+      "duration_sec": 5.21,
+      "summary": "Scanned 32 items -> 31 fresh candidates"
     },
     {
       "step": "02",
@@ -97,8 +97,8 @@
       "sprite": "./assets/sprites/nami-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 8.36,
-      "summary": "Curated 5 radar items + 1 Lab Pick (code): Amnesic Orchestration: Multi-Model Agentic Mathematical Disc"
+      "duration_sec": 3.09,
+      "summary": "Curated 4 radar items + 1 Lab Pick (code): StrideKV: Accelerating Batched Long-Context Decoding via Per"
     },
     {
       "step": "03",
@@ -109,8 +109,8 @@
       "sprite": "./assets/sprites/leo-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 11.36,
-      "summary": "Built code artifact (2 passes): amnesic-orchestration"
+      "duration_sec": 10.22,
+      "summary": "Built code artifact (2 passes): stridekv-periodic-kv-reuse"
     },
     {
       "step": "04",
@@ -121,8 +121,8 @@
       "sprite": "./assets/sprites/som-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 8.93,
-      "summary": "Verified on attempt 2/3 · 5/5 links OK"
+      "duration_sec": 1.15,
+      "summary": "Verified on attempt 2/3 · 4/4 links OK"
     },
     {
       "step": "05",
@@ -133,8 +133,8 @@
       "sprite": "./assets/sprites/nayeon-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 0.23,
-      "summary": "Saved research-notes/2026-12-22-amnesic-orchestration · Discord: http 204"
+      "duration_sec": 0.21,
+      "summary": "Saved research-notes/2026-12-22-stridekv-periodic-kv-reuse · Discord: http 204"
     }
   ],
   "floor_dispatch_targets": {
@@ -142,7 +142,7 @@
     "1": "#stock-news"
   },
   "floor_durations_sec": {
-    "3": 33.09,
+    "3": 20.25,
     "1": 82.87
   }
 }
