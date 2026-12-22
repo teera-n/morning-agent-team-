@@ -54,7 +54,7 @@ Each workflow run serializes agent timings, summaries, and status metadata into 
 ### `1F` — Market Briefing Wing (`morning_briefing.yml`)
 ```mermaid
 flowchart LR
-    GHA["GitHub Actions<br/>(07:10 ICT · Tue–Sat)"] --> DIR["01. Director<br/>(Carl · Scout)"]
+    GHA["GitHub Actions<br/>(07:23 ICT · Tue–Sat)"] --> DIR["01. Director<br/>(Carl · Scout)"]
     DIR --> ORC["02. Orchestrator<br/>(Shirone · Quant)"]
     ORC --> MKT["03. Market Intel<br/>(Angie · Analyst)<br/>Parallel yfinance + Tavily"]
     MKT --> SYN["04. Synthesizer<br/>(Karin · Auditor)"]
