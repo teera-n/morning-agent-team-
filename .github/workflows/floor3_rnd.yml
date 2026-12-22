@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: floor3-rnd
+  group: nowork-park-pipeline
   cancel-in-progress: false
 
 permissions:

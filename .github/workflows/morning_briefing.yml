@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: floor1-morning-briefing
+  group: nowork-park-pipeline
   cancel-in-progress: false
 
 permissions:
