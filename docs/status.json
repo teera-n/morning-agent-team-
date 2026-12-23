@@ -1,9 +1,9 @@
 {
   "system_name": "stock-briefing-agents",
   "version": "1.0.0",
-  "last_run": "2026-12-23T11:39:49+07:00",
-  "overall_status": "operational",
-  "total_duration_sec": 230.51,
+  "last_run": "2026-12-23T13:30:02+07:00",
+  "overall_status": "failed",
+  "total_duration_sec": 817.52,
   "dispatch_target": "#stock-news",
   "tickers": [
     "NVDA",
@@ -13,7 +13,7 @@
     "META",
     "AAPL"
   ],
-  "run_url": "https://github.com/teera-n/stock-briefing-agents/actions/runs/51248321690",
+  "run_url": "https://github.com/teera-n/stock-briefing-agents/actions/runs/51264046571",
   "agents": [
     {
       "step": "01",
@@ -24,7 +24,7 @@
       "portrait": "./assets/portraits/carl.png",
       "sprite": "./assets/sprites/carl-chibi.png",
       "status": "done",
-      "duration_sec": 72.07,
+      "duration_sec": 563.27,
       "summary": "Analyzed briefing objective & set execution plan"
     },
     {
@@ -35,9 +35,9 @@
       "role": "QUANT",
       "portrait": "./assets/portraits/shirone.png",
       "sprite": "./assets/sprites/shirone-chibi.png",
-      "status": "done",
-      "duration_sec": 63.54,
-      "summary": "Routed task to worker: market_intel"
+      "status": "error",
+      "duration_sec": 242.36,
+      "summary": "Error: GoogleRateLimitError: Error calling model 'gemini-helium' (RESOURCE_EXHAUSTED): 429 RESOURCE_EXHAUSTED. {'error': {'code': 429, 'message': 'You exceeded your curr"
     },
     {
       "step": "03",
@@ -47,9 +47,9 @@
       "role": "ANALYST",
       "portrait": "./assets/portraits/angie.png",
       "sprite": "./assets/sprites/angie-chibi.png",
-      "status": "done",
-      "duration_sec": 64.36,
-      "summary": "Fetched prices, benchmarks & 24h news for 6 tickers"
+      "status": "skipped",
+      "duration_sec": 0.0,
+      "summary": "Waiting for previous step"
     },
     {
       "step": "04",
@@ -59,9 +59,9 @@
       "role": "AUDITOR",
       "portrait": "./assets/portraits/karin.png",
       "sprite": "./assets/sprites/karin-chibi.png",
-      "status": "done",
-      "duration_sec": 17.02,
-      "summary": "Compiled & audited briefing (4,943 chars)"
+      "status": "skipped",
+      "duration_sec": 0.0,
+      "summary": "Waiting for previous step"
     },
     {
       "step": "05",
@@ -71,9 +71,9 @@
       "role": "SECRETARY",
       "portrait": "./assets/portraits/gewon.png",
       "sprite": "./assets/sprites/gewon-chibi.png",
-      "status": "done",
-      "duration_sec": 1.63,
-      "summary": "Dispatched formatted briefing to #stock-news",
+      "status": "skipped",
+      "duration_sec": 0.0,
+      "summary": "Waiting for previous step",
       "dispatch_target": "#stock-news"
     },
     {
@@ -143,6 +143,6 @@
   },
   "floor_durations_sec": {
     "3": 11.88,
-    "1": 218.63
+    "1": 805.64
   }
 }
