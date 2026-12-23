@@ -1,9 +1,9 @@
 {
   "system_name": "stock-briefing-agents",
   "version": "1.0.0",
-  "last_run": "2026-12-22T17:36:31.612703+00:00",
+  "last_run": "2026-12-23T03:40:31.908808+00:00",
   "overall_status": "operational",
-  "total_duration_sec": 103.12,
+  "total_duration_sec": 94.75,
   "dispatch_target": "#stock-news",
   "tickers": [
     "NVDA",
@@ -13,7 +13,7 @@
     "META",
     "AAPL"
   ],
-  "run_url": "[https://github.com/](https://github.com/)teera-n/stock-briefing-agents/actions/runs/51124803034",
+  "run_url": "[https://github.com/](https://github.com/)teera-n/stock-briefing-agents/actions/runs/51239676073",
   "agents": [
     {
       "step": "01",
@@ -85,8 +85,8 @@
       "sprite": "./assets/sprites/kyle-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 5.21,
-      "summary": "Scanned 32 items -> 31 fresh candidates"
+      "duration_sec": 3.43,
+      "summary": "Scanned 31 items -> 30 fresh candidates"
     },
     {
       "step": "02",
@@ -97,8 +97,8 @@
       "sprite": "./assets/sprites/nami-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 3.09,
-      "summary": "Curated 4 radar items + 1 Lab Pick (code): StrideKV: Accelerating Batched Long-Context Decoding via Per"
+      "duration_sec": 2.32,
+      "summary": "Curated 4 radar items + 1 Lab Pick (code): Looking Is Not Using: Training-Free LLM Reranking via OV-Cir"
     },
     {
       "step": "03",
@@ -109,8 +109,8 @@
       "sprite": "./assets/sprites/leo-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 10.22,
-      "summary": "Built code artifact (2 passes): stridekv-periodic-kv-reuse"
+      "duration_sec": 4.27,
+      "summary": "Built code artifact (3 passes): ov-circuit-reranker"
     },
     {
       "step": "04",
@@ -121,8 +121,8 @@
       "sprite": "./assets/sprites/som-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 1.15,
-      "summary": "Verified on attempt 2/3 · 4/4 links OK"
+      "duration_sec": 0.61,
+      "summary": "Verified on attempt 3/3 · 3/4 links OK"
     },
     {
       "step": "05",
@@ -133,8 +133,8 @@
       "sprite": "./assets/sprites/nayeon-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 0.21,
-      "summary": "Saved research-notes/2026-12-22-stridekv-periodic-kv-reuse · Discord: http 204"
+      "duration_sec": 0.78,
+      "summary": "Saved research-notes/2026-12-23-ov-circuit-reranker · Discord: http 204"
     }
   ],
   "floor_dispatch_targets": {
@@ -142,7 +142,7 @@
     "1": "#stock-news"
   },
   "floor_durations_sec": {
-    "3": 20.25,
+    "3": 11.88,
     "1": 82.87
   }
 }
