@@ -123,6 +123,8 @@ def fetch_stock_data(ticker: str) -> str:
     for attempt in range(2):
         try:
             hist = yf.Ticker(ticker).history(period="1mo")
+            if hist is not None and not hist.empty and "Close" in hist.columns:
+                hist = hist.dropna(subset=["Close"])
             if hist is None or hist.empty or len(hist) < 2:
                 if attempt == 0:
                     time.sleep(1.5)
