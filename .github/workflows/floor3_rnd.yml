@@ -1,8 +1,8 @@
 name: Floor 3 AI R&D Lab
 
 on:
-  schedule:
-    - cron: "47 23 * * 0,2,5" # 06:47 ICT Mon/Wed/Sat (avoid 00:00 UTC peak)
+#   schedule:
+#     - cron: "47 23 * * 0,2,5" # 06:47 ICT Mon/Wed/Sat (avoid 00:00 UTC peak)
   workflow_dispatch:
 
 concurrency:

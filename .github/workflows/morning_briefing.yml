@@ -1,8 +1,8 @@
 name: Morning Stock Briefing
 
 on:
-  schedule:
-    - cron: "23 0 * * 2-6" # 07:23 ICT Tue-Sat (avoid 00:00/00:10 UTC peak)
+#   schedule:
+#     - cron: "23 0 * * 2-6" # 07:23 ICT Tue-Sat (avoid 00:00/00:10 UTC peak)
   workflow_dispatch:
 
 concurrency:
