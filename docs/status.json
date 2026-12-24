@@ -1,9 +1,9 @@
 {
   "system_name": "stock-briefing-agents",
   "version": "1.0.0",
-  "last_run": "2026-12-24T13:31:03+07:00",
-  "overall_status": "operational",
-  "total_duration_sec": 445.61,
+  "last_run": "2026-12-24T11:02:23.592164+00:00",
+  "overall_status": "failed",
+  "total_duration_sec": 444.6,
   "dispatch_target": "#stock-news",
   "tickers": [
     "NVDA",
@@ -13,7 +13,7 @@
     "META",
     "AAPL"
   ],
-  "run_url": "https://github.com/teera-n/stock-briefing-agents/actions/runs/51526059059",
+  "run_url": "[https://github.com/](https://github.com/)teera-n/stock-briefing-agents/actions/runs/51571080970",
   "agents": [
     {
       "step": "01",
@@ -85,8 +85,8 @@
       "sprite": "./assets/sprites/kyle-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 3.43,
-      "summary": "Scanned 31 items -> 30 fresh candidates"
+      "duration_sec": 2.61,
+      "summary": "Scanned 34 items -> 34 fresh candidates"
     },
     {
       "step": "02",
@@ -97,8 +97,8 @@
       "sprite": "./assets/sprites/nami-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 2.32,
-      "summary": "Curated 4 radar items + 1 Lab Pick (code): Looking Is Not Using: Training-Free LLM Reranking via OV-Cir"
+      "duration_sec": 3.24,
+      "summary": "Curated 0 radar items + 1 Lab Pick (code): Memory as Program"
     },
     {
       "step": "03",
@@ -109,8 +109,8 @@
       "sprite": "./assets/sprites/leo-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 4.27,
-      "summary": "Built code artifact (3 passes): ov-circuit-reranker"
+      "duration_sec": 3.89,
+      "summary": "Built code artifact (3 passes): memory-as-program-prototype"
     },
     {
       "step": "04",
@@ -120,9 +120,9 @@
       "portrait": "./assets/portraits/som.png",
       "sprite": "./assets/sprites/som-chibi.png",
       "floor": 3,
-      "status": "done",
-      "duration_sec": 0.61,
-      "summary": "Verified on attempt 3/3 · 3/4 links OK"
+      "status": "error",
+      "duration_sec": 0.94,
+      "summary": "Unverified (3/3): Judge rejected: The artifact accurately implements the core mechanism of compiling experience logs into execut"
     },
     {
       "step": "05",
@@ -133,8 +133,8 @@
       "sprite": "./assets/sprites/nayeon-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 0.78,
-      "summary": "Saved research-notes/2026-12-23-ov-circuit-reranker · Discord: http 204"
+      "duration_sec": 0.16,
+      "summary": "Saved research-notes/2026-12-24-memory-as-program-prototype · Discord: http 204"
     }
   ],
   "floor_dispatch_targets": {
@@ -142,7 +142,7 @@
     "1": "#stock-news"
   },
   "floor_durations_sec": {
-    "3": 11.88,
+    "3": 10.87,
     "1": 433.73
   }
 }
