@@ -3,3 +3,9 @@ venv/
 __pycache__/
 .mypy_cache/
 .DS_Store
+
+# Floor 1 Portfolio Tracker (private financial data)
+floor1_portfolio/transactions.json
+docs/portfolio_summary.json
+docs/portfolio_dashboard.html
+floor1_portfolio/backups/
