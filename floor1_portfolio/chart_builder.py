@@ -242,9 +242,9 @@ function getSlice(tf) {
   const inc = PAYLOAD.summary.inception_date;
   const lastDate = new Date(daily[daily.length - 1].date + "T00:00:00Z");
   let cutoff = null;
-  if (tf === "7D") { const d = new Date(lastDate); d.setUTCDate(d.getUTCDate() - 7); cutoff = d.toISOString().slice(0,10); }
+  if (tf === "7D") { const d = new Date(lastDate); d.setUTCDate(d.getUTCDate() - 6); cutoff = d.toISOString().slice(0,10); }
   else if (tf === "YTD") { cutoff = lastDate.getUTCFullYear() + "-01-01"; }
-  else if (tf === "1Y") { const d = new Date(lastDate); d.setUTCDate(d.getUTCDate() - 365); cutoff = d.toISOString().slice(0,10); }
+  else if (tf === "1Y") { const d = new Date(lastDate); d.setUTCDate(d.getUTCDate() - 364); cutoff = d.toISOString().slice(0,10); }
   else if (tf === "5Y") { const d = new Date(lastDate); d.setUTCDate(d.getUTCDate() - 1825); cutoff = d.toISOString().slice(0,10); }
 
   const sinceInception = !cutoff || cutoff <= inc;

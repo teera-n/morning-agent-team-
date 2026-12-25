@@ -104,6 +104,8 @@ def _postprocess_batch(batch: TransactionBatch) -> tuple[List[dict], List[str]]:
         trade_time = tx.time
 
         # ถ้าแอปแสดงเวลาไทย (ICT) ให้แปลงเป็นวันซื้อขายตลาดสหรัฐฯ (America/New_York)
+        if not tx.ict_datetime:
+            warnings.append(f"{tx.ticker} ({trade_date}): ไม่มีเวลาไทยในรูป ยังไม่ได้แปลงเป็นวันสหรัฐฯ กรุณาตรวจวันที่")
         if tx.ict_datetime:
             try:
                 trade_date, trade_time = convert_ict_to_us_trading_date(tx.ict_datetime)

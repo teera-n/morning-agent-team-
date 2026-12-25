@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import asyncio
+import io
 import json
 import os
 import uuid
@@ -16,6 +17,7 @@ from floor1_portfolio.chart_builder import generate_html_dashboard, render_disco
 from floor1_portfolio.portfolio_engine import (
     DEFAULT_SUMMARY_PATH,
     DEFAULT_TX_PATH,
+    ROOT,
     append_transactions,
     build_portfolio_data,
     load_transactions,
@@ -29,7 +31,7 @@ load_dotenv()
 OWNER_ID = int(os.getenv("OWNER_ID", "0") or "0")
 CHANNEL_1F_ID = int(os.getenv("CHANNEL_1F_ID", "0") or "0")
 CHANNEL_3F_ID = int(os.getenv("CHANNEL_3F_ID", "0") or "0")
-DASHBOARD_PATH = Path("docs/portfolio_dashboard.html")
+DASHBOARD_PATH = ROOT / "docs/portfolio_dashboard.html"
 
 intents = discord.Intents.default()
 intents.message_content = True
@@ -61,6 +63,17 @@ def _format_tx_table(txs: List[dict]) -> str:
     return "\n".join(lines)
 
 
+def _fit(header: str, txs: List[dict], footer: str = "") -> tuple[str, list]:
+    """ถ้าเกินลิมิต Discord ให้แนบตารางเต็มเป็นไฟล์ (ห้ามซ่อนรายการก่อนยืนยัน)"""
+    table = _format_tx_table(txs)
+    full = f"{header}\n{table}\n{footer}"
+    if len(full) <= 1900:
+        return full, []
+    data = io.BytesIO(table.strip("`\n").encode("utf-8"))
+    short = f"{header[:1600]}\n📎 ดูรายการทั้งหมดในไฟล์แนบก่อนยืนยัน\n{footer}"
+    return short, [discord.File(data, filename="transactions.txt")]
+
+
 class ConfirmTxView(discord.ui.View):
     def __init__(self, author_id: int, parsed_txs: List[dict]):
         super().__init__(timeout=180)
@@ -87,37 +100,26 @@ class ConfirmTxView(discord.ui.View):
         self._disable_all()
         await interaction.response.edit_message(content="⏳ กำลังตรวจสอบ บันทึก และคำนวณพอร์ตใหม่...", view=self)
 
+        batch_id = f"batch_{uuid.uuid4().hex[:8]}"
         try:
-            batch_id = f"batch_{uuid.uuid4().hex[:8]}"
             added, skipped = await asyncio.to_thread(
                 append_transactions, self.parsed_txs, DEFAULT_TX_PATH, batch_id
             )
-            if not added:
-                await interaction.edit_original_response(
-                    content=f"ℹ️ ไม่มีการบันทึกเพิ่ม (พบรายการซ้ำทั้งหมด {len(skipped)} รายการ)",
-                    view=self,
-                )
-                return
-
+        except Exception as e:
+            await interaction.edit_original_response(content=f"❌ บันทึกไม่สำเร็จ (ข้อมูลเดิมไม่ถูกแก้ไข): `{str(e)[:1500]}`", view=self)
+            return
+        if not added:
+            await interaction.edit_original_response(content=f"ℹ️ พบรายการซ้ำทั้งหมด {len(skipped)} รายการ ไม่ได้บันทึกเพิ่ม", view=self)
+            return
+        done = f"✅ บันทึกแล้ว **{len(added)} รายการ** (ข้ามซ้ำ {len(skipped)}) · ย้อนกลับด้วย `!undo`"
+        try:
             payload = await asyncio.to_thread(build_portfolio_data)
             await asyncio.to_thread(generate_html_dashboard, payload, DASHBOARD_PATH)
             s = payload["summary"]
-            skip_note = f" (ข้ามรายการซ้ำ {len(skipped)} รายการ)" if skipped else ""
-            await interaction.edit_original_response(
-                content=(
-                    f"✅ บันทึกสำเร็จ **{len(added)} รายการ**{skip_note}\n"
-                    f"มูลค่าพอร์ตล่าสุด: **${s['current_value']:,.2f}** | "
-                    f"Unrealized: **${s['unrealized_pnl']:+,.2f} ({s['unrealized_pnl_pct']:+.2f}%)** | "
-                    f"TWR (ALL): **{s['twr_all_pct']:+.2f}%**\n"
-                    f"*(หากต้องการย้อนกลับ พิมพ์ `!undo` ได้ทันที)*"
-                ),
-                view=self,
-            )
+            done += f"\nมูลค่า **${s['current_value']:,.2f}** | TWR (ALL) **{s['twr_all_pct']:+.2f}%**"
         except Exception as e:
-            await interaction.edit_original_response(
-                content=f"❌ บันทึกไม่สำเร็จ (ข้อมูลเดิมไม่ถูกแก้ไข): `{e}`",
-                view=self,
-            )
+            done += f"\n⚠️ ข้อมูลถูกบันทึกแล้ว แต่คำนวณพอร์ตไม่สำเร็จ: `{str(e)[:500]}`"
+        await interaction.edit_original_response(content=done, view=self)
 
     @discord.ui.button(label="Cancel", style=discord.ButtonStyle.danger)
     async def cancel_btn(self, interaction: discord.Interaction, button: discord.ui.Button):
@@ -274,17 +276,19 @@ async def cmd_tx(ctx: commands.Context, count: int = 10):
 async def cmd_undo(ctx: commands.Context, count: int | None = None):
     try:
         removed = await asyncio.to_thread(undo_last_transactions, count, DEFAULT_TX_PATH)
-        if not removed:
-            await ctx.send("ไม่มีรายการให้ย้อนกลับครับ")
-            return
+    except Exception as e:
+        await ctx.send(f"⚠️ ย้อนกลับไม่สำเร็จ: `{str(e)[:1500]}`")
+        return
+    if not removed:
+        await ctx.send("ไม่มีรายการให้ย้อนกลับครับ")
+        return
+    content, files = _fit(f"↩️ ลบแล้ว **{len(removed)} รายการ**", removed)
+    await ctx.send(content, files=files)
+    try:
         payload = await asyncio.to_thread(build_portfolio_data)
         await asyncio.to_thread(generate_html_dashboard, payload, DASHBOARD_PATH)
-        await ctx.send(
-            f"↩️ ลบรายการล่าสุดออกแล้ว **{len(removed)} รายการ** (สำรองไฟล์เดิมไว้ใน backups/ แล้ว):\n"
-            + _format_tx_table(removed)
-        )
     except Exception as e:
-        await ctx.send(f"⚠️ ย้อนกลับไม่สำเร็จ: `{e}`")
+        await ctx.send(f"⚠️ ลบแล้ว แต่อัปเดต Dashboard ไม่สำเร็จ: `{str(e)[:500]}`")
 
 
 @bot.command(name="import")
@@ -301,7 +305,7 @@ async def cmd_import(ctx: commands.Context, *, hint: str = ""):
     msg = await ctx.send(f"🔍 กำลังอ่านรายการซื้อขายจาก {len(atts)} รูป...")
     all_txs: List[dict] = []
     all_warnings: List[str] = []
-    seen_fp = set()
+    seen: dict = {}  # จำนวนครั้งที่เก็บไว้แล้วของแต่ละรายการ
 
     for idx, att in enumerate(atts, start=1):
         if len(atts) > 1:
@@ -312,6 +316,7 @@ async def cmd_import(ctx: commands.Context, *, hint: str = ""):
             txs, warnings = await asyncio.to_thread(parse_transactions_from_image, img_bytes, mime, hint)
             for w in warnings:
                 all_warnings.append(f"[รูป {idx}] {w}")
+            in_image: dict = {}
             for t in txs:
                 fp = (
                     t["date"],
@@ -321,10 +326,11 @@ async def cmd_import(ctx: commands.Context, *, hint: str = ""):
                     f"{float(t['shares']):.6f}",
                     f"{float(t['price']):.4f}",
                 )
-                if fp in seen_fp:
+                in_image[fp] = in_image.get(fp, 0) + 1
+                if in_image[fp] <= seen.get(fp, 0):
                     all_warnings.append(f"[รูป {idx}] ข้ามรายการซ้ำในชุด: {t['date']} {t['ticker']} {t['action']}")
                     continue
-                seen_fp.add(fp)
+                seen[fp] = in_image[fp]
                 all_txs.append(t)
         except Exception as e:
             all_warnings.append(f"[รูป {idx}] อ่านไม่สำเร็จ: {e}")
@@ -336,12 +342,9 @@ async def cmd_import(ctx: commands.Context, *, hint: str = ""):
 
     all_txs.sort(key=lambda x: (x["date"], x.get("time", ""), 0 if x["action"] == "BUY" else 1, x["id"]))
     view = ConfirmTxView(ctx.author.id, all_txs)
-    table = _format_tx_table(all_txs)
-    header = f"ตรวจพบ **{len(all_txs)} รายการ** จาก **{len(atts)} รูป** (แปลงเป็นวันซื้อขายตลาดสหรัฐฯ แล้ว){warn_text}\n"
-    if len(header) + len(table) > 1900:
-        header += f"*(แสดงสรุป {len(all_txs)} รายการ — กด Confirm & Save เพื่อบันทึกรวมทั้งหมด)*"
-        table = ""
-    await msg.edit(content=header + table + "\nกด **Confirm & Save** เพื่อบันทึก", view=view)
+    header = f"ตรวจพบ **{len(all_txs)} รายการ** จาก **{len(atts)} รูป** (แปลงเป็นวันซื้อขายตลาดสหรัฐฯ แล้ว){warn_text}"
+    content, files = _fit(header, all_txs, "กด **Confirm & Save** เพื่อบันทึก")
+    await msg.edit(content=content, view=view, attachments=files)
 
 
 @bot.command(name="add")
@@ -357,10 +360,8 @@ async def cmd_add(ctx: commands.Context, *, text: str = ""):
             await msg.edit(content=f"ไม่พบรายการซื้อขายจากข้อความนี้{warn_text}")
             return
         view = ConfirmTxView(ctx.author.id, txs)
-        await msg.edit(
-            content=f"ตรวจพบ **{len(txs)} รายการ**{warn_text}\n" + _format_tx_table(txs) + "\nกด **Confirm & Save** เพื่อบันทึก",
-            view=view,
-        )
+        content, files = _fit(f"ตรวจพบ **{len(txs)} รายการ**{warn_text}", txs, "กด **Confirm & Save** เพื่อบันทึก")
+        await msg.edit(content=content, view=view, attachments=files)
     except Exception as e:
         await msg.edit(content=f"⚠️ แปลงข้อความไม่สำเร็จ: `{e}`")
 
@@ -372,11 +373,14 @@ async def cmd_ai(ctx: commands.Context, *, question: str = ""):
         return
 
     msg = await ctx.send("🧠 กำลังดึงข้อมูลพอร์ต + ข่าว 1F + งานวิจัย 3F...")
-    if DEFAULT_SUMMARY_PATH.exists():
-        summary = json.loads(DEFAULT_SUMMARY_PATH.read_text(encoding="utf-8"))
-    else:
-        payload = await asyncio.to_thread(build_portfolio_data)
-        summary = payload["summary"]
+    try:
+        if DEFAULT_SUMMARY_PATH.exists():
+            summary = json.loads(DEFAULT_SUMMARY_PATH.read_text(encoding="utf-8"))
+        else:
+            summary = (await asyncio.to_thread(build_portfolio_data))["summary"]
+    except Exception as e:
+        await msg.edit(content=f"⚠️ โหลดข้อมูลพอร์ตไม่สำเร็จ: `{str(e)[:500]}`")
+        return
 
     fact_header = _format_verified_fact_header(summary)
     ctx_1f = await _fetch_channel_context(CHANNEL_1F_ID, limit=6)

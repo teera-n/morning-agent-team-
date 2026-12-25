@@ -1,5 +1,6 @@
 import tempfile
 import unittest
+from unittest import mock
 from decimal import Decimal
 from pathlib import Path
 
@@ -22,6 +23,12 @@ def _make_closes(rows: dict) -> pd.DataFrame:
 
 
 class TestPortfolioEngine(unittest.TestCase):
+    def setUp(self):
+        # เทสต์ต้องไม่ต่อเน็ต
+        patcher = mock.patch("floor1_portfolio.portfolio_engine._fetch_splits_map", return_value={})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
     def test_buy_more_and_twr(self):
         closes = _make_closes({
             "2026-06-01": {"AAA": 100.0, "^GSPC": 5000.0, "^NDX": 18000.0},
@@ -169,6 +176,40 @@ class TestPortfolioEngine(unittest.TestCase):
             removed = undo_last_transactions(None, tx_file, backup_dir=bdir)
             self.assertEqual(len(removed), 1)
             self.assertEqual(load_transactions(tx_file), [])
+
+    def test_undo_removes_latest_added_not_latest_date(self):
+        with tempfile.TemporaryDirectory() as td:
+            f, b = Path(td) / "tx.json", Path(td) / "bk"
+            base = {"ticker": "AAA", "action": "BUY", "shares": 1.0, "price": 100.0}
+            append_transactions([{**base, "id": "new", "date": "2026-06-20"}], f, "b1", b)
+            append_transactions([{**base, "id": "old", "date": "2026-06-15"}], f, "b2", b)
+            self.assertEqual(undo_last_transactions(None, f, b)[0]["id"], "old")
+
+    def test_reimport_old_record_without_time_is_skipped(self):
+        with tempfile.TemporaryDirectory() as td:
+            f, b = Path(td) / "tx.json", Path(td) / "bk"
+            base = {"ticker": "AAA", "action": "BUY", "shares": 1.0, "price": 100.0}
+            append_transactions([{**base, "id": "1", "date": "2026-06-16"}], f, "b1", b)
+            added, _ = append_transactions(
+                [{**base, "id": "2", "date": "2026-06-15", "time": "13:14:27"}], f, "b2", b)
+            self.assertEqual(added, [])
+
+    def test_unpadded_date_is_not_dropped(self):
+        closes = _make_closes({"2026-06-02": {"AAA": 100.0, "^GSPC": 5000.0, "^NDX": 18000.0}})
+        txs = [{"id": "1", "date": "2026-6-2", "ticker": "AAA", "action": "BUY", "shares": 1.0, "price": 100.0}]
+        p = compute_portfolio_from_data(txs, closes, as_of_date="2026-06-02")
+        self.assertEqual(p["summary"]["current_value"], 100.0)
+
+    def test_sell_after_split_can_be_saved(self):
+        with tempfile.TemporaryDirectory() as td, mock.patch(
+            "floor1_portfolio.portfolio_engine._fetch_splits_map",
+            return_value={"AAA": [("2026-06-03", Decimal("2"))]},
+        ):
+            f, b = Path(td) / "tx.json", Path(td) / "bk"
+            base = {"ticker": "AAA"}
+            append_transactions([{**base, "id": "1", "date": "2026-06-01", "action": "BUY", "shares": 1.0, "price": 200.0}], f, "b1", b)
+            added, _ = append_transactions([{**base, "id": "2", "date": "2026-06-05", "action": "SELL", "shares": 2.0, "price": 110.0}], f, "b2", b)
+            self.assertEqual(len(added), 1)
 
 
 if __name__ == "__main__":

@@ -9,3 +9,4 @@ floor1_portfolio/transactions.json
 docs/portfolio_summary.json
 docs/portfolio_dashboard.html
 floor1_portfolio/backups/
+floor1_portfolio/.tx_tmp_*

@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import tempfile
+import threading
 from collections import defaultdict
 from datetime import datetime, timedelta
 from decimal import Decimal, ROUND_HALF_UP
@@ -17,9 +18,11 @@ import yfinance as yf
 ICT = ZoneInfo("Asia/Bangkok")
 NY_TZ = ZoneInfo("America/New_York")
 
-DEFAULT_TX_PATH = Path("floor1_portfolio/transactions.json")
-DEFAULT_BACKUP_DIR = Path("floor1_portfolio/backups")
-DEFAULT_SUMMARY_PATH = Path("docs/portfolio_summary.json")
+ROOT = Path(__file__).resolve().parent.parent  # ไม่ขึ้นกับโฟลเดอร์ที่สั่งรัน
+DEFAULT_TX_PATH = ROOT / "floor1_portfolio/transactions.json"
+DEFAULT_BACKUP_DIR = ROOT / "floor1_portfolio/backups"
+DEFAULT_SUMMARY_PATH = ROOT / "docs/portfolio_summary.json"
+_LEDGER_LOCK = threading.RLock()
 
 BENCHMARKS = {
     "^GSPC": "S&P 500",
@@ -46,7 +49,7 @@ def _sort_key(tx: Dict[str, Any]) -> Tuple[str, str, int, str]:
     action_rank = 0 if str(tx.get("action", "")).upper() == "BUY" else 1
     return (
         str(tx.get("date", "")),
-        str(tx.get("time", "") or ""),
+        str(tx.get("time", "") or "") or ("00:00:00" if action_rank == 0 else "23:59:59"),
         action_rank,
         str(tx.get("id", "") or ""),
     )
@@ -55,14 +58,18 @@ def _sort_key(tx: Dict[str, Any]) -> Tuple[str, str, int, str]:
 def validate_transaction(tx: Dict[str, Any]) -> Dict[str, Any]:
     date_str = str(tx.get("date", "")).strip()
     try:
-        datetime.strptime(date_str, "%Y-%m-%d")
+        parsed = datetime.strptime(date_str, "%Y-%m-%d")
+        date_str = parsed.strftime("%Y-%m-%d")  # 2026-6-2 -> 2026-06-02
     except ValueError as exc:
         raise ValueError(f"รูปแบบวันที่ไม่ถูกต้อง (ต้องเป็น YYYY-MM-DD): {date_str!r}") from exc
+
+    if parsed.date() > (datetime.now(ICT) + timedelta(days=1)).date():
+        raise ValueError(f"วันที่อยู่ในอนาคต: {date_str}")
 
     time_str = str(tx.get("time", "") or "").strip()
     if time_str:
         try:
-            datetime.strptime(time_str, "%H:%M:%S")
+            time_str = datetime.strptime(time_str, "%H:%M:%S").strftime("%H:%M:%S")
         except ValueError as exc:
             raise ValueError(f"รูปแบบเวลาไม่ถูกต้อง (ต้องเป็น HH:MM:SS): {time_str!r}") from exc
 
@@ -76,7 +83,7 @@ def validate_transaction(tx: Dict[str, Any]) -> Dict[str, Any]:
 
     shares = _d(tx.get("shares", 0))
     price = _d(tx.get("price", 0))
-    if shares <= 0 or price <= 0:
+    if not (shares.is_finite() and price.is_finite()) or shares <= 0 or price <= 0:
         raise ValueError(f"จำนวนหุ้นและราคาต้องมากกว่า 0: {ticker} shares={shares} price={price}")
 
     out = dict(tx)
@@ -109,7 +116,8 @@ def validate_ledger_integrity(txs: List[Dict[str, Any]]) -> None:
                     f"ขายเกินจำนวนที่ถือ: {tx['date']} {ticker} "
                     f"(ขาย {qty:.7f} แต่มีอยู่ {held:.7f})"
                 )
-            holdings[ticker] = max(Decimal("0"), held - qty)
+            left = held - qty
+            holdings[ticker] = left if left > OVERSELL_TOLERANCE else Decimal("0")
 
 
 def load_transactions(tx_path: Path | str = DEFAULT_TX_PATH) -> List[Dict[str, Any]]:
@@ -145,7 +153,9 @@ def save_transactions_atomic(
 
     cleaned = [validate_transaction(t) for t in txs]
     cleaned.sort(key=_sort_key)
-    validate_ledger_integrity(cleaned)
+    splits = _fetch_splits_map(sorted({t["ticker"] for t in cleaned}))
+    today = datetime.now(ICT).strftime("%Y-%m-%d")
+    validate_ledger_integrity(apply_stock_splits(cleaned, splits, today))
 
     if make_backup and p.exists():
         bdir = Path(backup_dir)
@@ -171,15 +181,16 @@ def save_transactions_atomic(
     return p
 
 
-def _tx_fingerprint(tx: Dict[str, Any]) -> Tuple[str, str, str, str, str, str]:
-    return (
-        str(tx["date"]),
-        str(tx.get("time", "") or ""),
-        str(tx["ticker"]).upper(),
-        str(tx["action"]).upper(),
-        f"{float(tx['shares']):.6f}",
-        f"{float(tx['price']):.4f}",
-    )
+def _is_same_trade(old: Dict[str, Any], new: Dict[str, Any]) -> bool:
+    if (old["ticker"], old["action"]) != (new["ticker"], new["action"]):
+        return False
+    if abs(old["shares"] - new["shares"]) > 1e-6 or abs(old["price"] - new["price"]) > 1e-4:
+        return False
+    if old["time"] and new["time"]:
+        return (old["date"], old["time"]) == (new["date"], new["time"])
+    gap = (datetime.strptime(old["date"], "%Y-%m-%d") - datetime.strptime(new["date"], "%Y-%m-%d")).days
+    # รายการเก่าไม่มีเวลา อาจบันทึกเป็นวันที่ไทย (ช้ากว่าวันสหรัฐฯ 1 วัน)
+    return gap == 0 or (gap == 1 and not old["time"])
 
 
 def append_transactions(
@@ -189,28 +200,28 @@ def append_transactions(
     backup_dir: Path | str = DEFAULT_BACKUP_DIR,
 ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]]]:
     """เพิ่มรายการใหม่พร้อมกันซ้ำ + ตรวจขายเกิน + บันทึกแบบ Atomic"""
-    existing = load_transactions(tx_path)
-    seen = {_tx_fingerprint(t) for t in existing}
+    with _LEDGER_LOCK:
+        existing = load_transactions(tx_path)
+        unmatched = list(existing)  # รายการเดิม 1 แถว จับคู่ซ้ำได้ครั้งเดียว
+        added: List[Dict[str, Any]] = []
+        skipped: List[Dict[str, Any]] = []
+        stamp = datetime.now(ICT).isoformat()
 
-    added: List[Dict[str, Any]] = []
-    skipped: List[Dict[str, Any]] = []
+        for raw in new_txs:
+            item = validate_transaction(raw)
+            match = next((o for o in unmatched if _is_same_trade(o, item)), None)
+            if match is not None:
+                unmatched.remove(match)
+                skipped.append(item)
+                continue
+            item["added_at"] = stamp
+            if batch_id:
+                item["batch_id"] = batch_id
+            added.append(item)
 
-    for raw in new_txs:
-        item = validate_transaction(raw)
-        if batch_id:
-            item["batch_id"] = batch_id
-        fp = _tx_fingerprint(item)
-        if fp in seen:
-            skipped.append(item)
-            continue
-        seen.add(fp)
-        added.append(item)
-
-    if added:
-        merged = existing + added
-        save_transactions_atomic(merged, tx_path=tx_path, make_backup=True, backup_dir=backup_dir)
-
-    return added, skipped
+        if added:
+            save_transactions_atomic(existing + added, tx_path=tx_path, backup_dir=backup_dir)
+        return added, skipped
 
 
 def undo_last_transactions(
@@ -218,28 +229,26 @@ def undo_last_transactions(
     tx_path: Path | str = DEFAULT_TX_PATH,
     backup_dir: Path | str = DEFAULT_BACKUP_DIR,
 ) -> List[Dict[str, Any]]:
-    """ลบรายการล่าสุด: ถ้าไม่ระบุ count จะลบทั้ง batch ล่าสุด (หรือ 1 รายการล่าสุด)"""
-    existing = load_transactions(tx_path)
-    if not existing:
-        return []
-
-    if count is not None:
-        if count <= 0:
-            raise ValueError("จำนวนที่ต้องการลบต้องมากกว่า 0")
-        n = min(count, len(existing))
-        removed = existing[-n:]
-        remaining = existing[:-n]
-    else:
-        last_batch = existing[-1].get("batch_id")
-        if last_batch:
-            removed = [t for t in existing if t.get("batch_id") == last_batch]
-            remaining = [t for t in existing if t.get("batch_id") != last_batch]
+    """ลบตามลำดับที่ 'เพิ่มเข้ามา' ไม่ใช่วันที่เทรด"""
+    if count is not None and count <= 0:
+        raise ValueError("จำนวนที่ต้องการลบต้องมากกว่า 0")
+    with _LEDGER_LOCK:
+        existing = load_transactions(tx_path)
+        if not existing:
+            return []
+        recorded = sorted((t for t in existing if t.get("added_at")), key=lambda t: t["added_at"])
+        if not recorded:
+            raise ValueError("รายการเหล่านี้ไม่มีประวัติลำดับการเพิ่ม กรุณากู้จาก backups/")
+        if count is not None:
+            removed = recorded[-count:]
         else:
-            removed = [existing[-1]]
-            remaining = existing[:-1]
-
-    save_transactions_atomic(remaining, tx_path=tx_path, make_backup=True, backup_dir=backup_dir)
-    return removed
+            last = recorded[-1]
+            batch = last.get("batch_id")
+            removed = [t for t in recorded if t.get("batch_id") == batch] if batch else [last]
+        ids = {id(t) for t in removed}
+        remaining = [t for t in existing if id(t) not in ids]
+        save_transactions_atomic(remaining, tx_path=tx_path, backup_dir=backup_dir)
+        return removed
 
 
 def _extract_close_frame(raw: pd.DataFrame, tickers: List[str]) -> pd.DataFrame:
@@ -294,7 +303,7 @@ def _fetch_daily_closes(
     return df
 
 
-def _fetch_splits_map(tickers: List[str]) -> Dict[str, List[Tuple[str, Decimal]]]:
+def _fetch_splits_map(tickers: List[str], strict: bool = False) -> Dict[str, List[Tuple[str, Decimal]]]:
     splits_map: Dict[str, List[Tuple[str, Decimal]]] = {}
     for t in tickers:
         try:
@@ -310,8 +319,9 @@ def _fetch_splits_map(tickers: List[str]) -> Dict[str, List[Tuple[str, Decimal]]
                         entries.append((dt_idx.strftime("%Y-%m-%d"), r))
                 if entries:
                     splits_map[t] = entries
-        except Exception:
-            continue
+        except Exception as exc:
+            if strict:
+                raise RuntimeError(f"ดึงข้อมูล split ของ {t} ไม่สำเร็จ: {exc}") from exc
     return splits_map
 
 
@@ -438,7 +448,8 @@ def _fetch_intraday_1d(
         if q > ZERO_EPS:
             active_end[t] = q
 
-    missing_prev = [t for t in active_end if t not in prev_close]
+    needed = set(active_end) | {t for t, q in holdings_prev.items() if q > ZERO_EPS}
+    missing_prev = sorted(t for t in needed if t not in prev_close)
     if missing_prev:
         return {
             "available": False,
@@ -452,10 +463,29 @@ def _fetch_intraday_1d(
 
     points: List[Dict[str, Any]] = []
     # ใส่จุดเปิดฐาน 0% (Prior Close) เพื่อแสดง overnight gap ชัดเจน
-    for ts, row in today_slice.iterrows():
+    day_txs = [tx for tx in txs if tx["date"] == intraday_date]
+    for i, (ts, row) in enumerate(today_slice.iterrows()):
+        # ใช้เฉพาะรายการที่เกิดแล้ว ณ แท่งนั้น (แท่งสุดท้ายรวมทั้งหมด)
+        bar = ts.strftime("%H:%M:%S")
+        is_last = i == len(today_slice) - 1
+        held = defaultdict(lambda: Decimal("0"), holdings_prev)
+        bought = sold = Decimal("0")
+        for tx in day_txs:
+            tm = tx.get("time", "")
+            if not (is_last or not tm or tm >= "20:00:00" or tm <= bar):
+                continue
+            qty, cash = _d(tx["shares"]), _d(tx["shares"]) * _d(tx["price"])
+            if tx["action"] == "BUY":
+                held[tx["ticker"]] += qty
+                bought += cash
+            else:
+                held[tx["ticker"]] -= qty
+                sold += cash
         cur_val = Decimal("0")
         valid = True
-        for t, q in active_end.items():
+        for t, q in list(held.items()):
+            if q <= OVERSELL_TOLERANCE:
+                continue
             px = row.get(t)
             if pd.isna(px):
                 px = prev_close.get(t)
@@ -466,7 +496,8 @@ def _fetch_intraday_1d(
         if not valid:
             continue
 
-        ret_pct = float(((cur_val + sells_today) / base_val - Decimal("1")) * Decimal("100"))
+        bar_base = prev_val + bought
+        ret_pct = float(((cur_val + sold) / bar_base - 1) * 100) if bar_base > ZERO_EPS else 0.0
         b_ret: Dict[str, float] = {}
         for b in benchmark_tickers:
             b_px = row.get(b)
@@ -621,7 +652,7 @@ def compute_portfolio_from_data(
                 realized_pnl_total += proceeds - cost_sold
 
                 holdings[t] = max(Decimal("0"), held - sell_qty)
-                if holdings[t] <= ZERO_EPS:
+                if holdings[t] <= OVERSELL_TOLERANCE:
                     holdings[t] = Decimal("0")
                     cost_basis[t] = Decimal("0")
                 else:
@@ -693,6 +724,16 @@ def compute_portfolio_from_data(
 
     for t in sorted(missing_price_tickers):
         warnings.append(f"ไม่พบราคาตลาดจาก yfinance สำหรับ {t} ในบางวัน (ใช้ราคาซื้อขายล่าสุดแทน)")
+
+    for b, label in BENCHMARKS.items():
+        if not pre_inception_benchmarks.get(b) or daily_records[-1]["benchmarks"].get(b) is None:
+            warnings.append(f"ไม่มีข้อมูล {label}: ตัวเลขเทียบดัชนีใช้ไม่ได้")
+    if daily_closes is not None and not daily_closes.empty:
+        for t, q in holdings.items():
+            if q > ZERO_EPS and t in daily_closes.columns:
+                seen = daily_closes[t].dropna()
+                if not seen.empty and (pd.Timestamp(as_of_date) - seen.index.max()).days > 5:
+                    warnings.append(f"ราคา {t} ค้างอยู่ที่ {seen.index.max():%Y-%m-%d}")
 
     # สรุปรายตัวปัจจุบัน
     last_rec = daily_records[-1]
@@ -839,11 +880,11 @@ def slice_timeframe_metrics(payload: Dict[str, Any], tf: str = "ALL") -> Dict[st
     last_dt = datetime.strptime(daily[-1]["date"], "%Y-%m-%d")
 
     if tf_norm == "7D":
-        cutoff_str = (last_dt - timedelta(days=7)).strftime("%Y-%m-%d")
+        cutoff_str = (last_dt - timedelta(days=6)).strftime("%Y-%m-%d")
     elif tf_norm == "YTD":
         cutoff_str = f"{last_dt.year}-01-01"
     elif tf_norm == "1Y":
-        cutoff_str = (last_dt - timedelta(days=365)).strftime("%Y-%m-%d")
+        cutoff_str = (last_dt - timedelta(days=364)).strftime("%Y-%m-%d")
     elif tf_norm == "5Y":
         cutoff_str = (last_dt - timedelta(days=5 * 365)).strftime("%Y-%m-%d")
     else:
@@ -939,7 +980,11 @@ def build_portfolio_data(
     fetch_list = sorted(set(all_tickers + bench_tickers))
 
     daily_closes = _fetch_daily_closes(fetch_list, inception_date, as_of_date)
-    splits_map = _fetch_splits_map(all_tickers)
+    try:
+        splits_map = _fetch_splits_map(all_tickers, strict=True)
+    except Exception as exc:
+        splits_map = _fetch_splits_map(all_tickers, strict=False)
+        print(f"[WARN] split strict fetch failed, fallback to best-effort: {exc}")
 
     # หาหุ้นที่ถืออยู่หลังปรับ split เพื่อนำไปดึง intraday 1D
     txs_split = apply_stock_splits(txs, splits_map, as_of_date)
@@ -951,7 +996,7 @@ def build_portfolio_data(
             holdings_tmp[tx["ticker"]] = max(Decimal("0"), holdings_tmp[tx["ticker"]] - _d(tx["shares"]))
     held_tickers = sorted(t for t, q in holdings_tmp.items() if q > ZERO_EPS)
 
-    intraday_data = _fetch_intraday_1d(held_tickers, txs_split, daily_closes, bench_tickers)
+    intraday_data = _fetch_intraday_1d(all_tickers, txs_split, daily_closes, bench_tickers)
 
     payload = compute_portfolio_from_data(
         txs_raw=txs,
