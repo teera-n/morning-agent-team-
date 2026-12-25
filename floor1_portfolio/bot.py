@@ -289,30 +289,59 @@ async def cmd_undo(ctx: commands.Context, count: int | None = None):
 
 @bot.command(name="import")
 async def cmd_import(ctx: commands.Context, *, hint: str = ""):
-    if not ctx.message.attachments:
-        await ctx.send("กรุณาแนบรูปหน้า Activity จากแอป Dime! พร้อมพิมพ์ `!import` ครับ")
+    atts = [
+        a for a in ctx.message.attachments
+        if (a.content_type and a.content_type.startswith("image/"))
+        or Path(a.filename).suffix.lower() in {".png", ".jpg", ".jpeg", ".webp"}
+    ]
+    if not atts:
+        await ctx.send("กรุณาแนบรูปหน้า Activity จากแอป Dime! (แนบได้หลายรูปพร้อมกัน) แล้วพิมพ์ `!import` ครับ")
         return
-    att = ctx.message.attachments[0]
-    msg = await ctx.send("🔍 กำลังอ่านรายการซื้อขายจากรูป...")
-    try:
-        img_bytes = await att.read()
-        mime = att.content_type or "image/png"
-        txs, warnings = await asyncio.to_thread(parse_transactions_from_image, img_bytes, mime, hint)
-        warn_text = ("\n" + "\n".join(f"⚠️ {w}" for w in warnings)) if warnings else ""
-        if not txs:
-            await msg.edit(content=f"ไม่พบรายการซื้อขายที่นำเข้าได้{warn_text}")
-            return
-        view = ConfirmTxView(ctx.author.id, txs)
-        await msg.edit(
-            content=(
-                f"ตรวจพบ **{len(txs)} รายการ** (แปลงเป็นวันซื้อขายตลาดสหรัฐฯ แล้ว){warn_text}\n"
-                + _format_tx_table(txs)
-                + "\nกด **Confirm & Save** เพื่อบันทึก"
-            ),
-            view=view,
-        )
-    except Exception as e:
-        await msg.edit(content=f"⚠️ อ่านรูปไม่สำเร็จ: `{e}`")
+
+    msg = await ctx.send(f"🔍 กำลังอ่านรายการซื้อขายจาก {len(atts)} รูป...")
+    all_txs: List[dict] = []
+    all_warnings: List[str] = []
+    seen_fp = set()
+
+    for idx, att in enumerate(atts, start=1):
+        if len(atts) > 1:
+            await msg.edit(content=f"🔍 กำลังอ่านรูปที่ {idx}/{len(atts)} (`{att.filename}`)...")
+        try:
+            img_bytes = await att.read()
+            mime = att.content_type or "image/png"
+            txs, warnings = await asyncio.to_thread(parse_transactions_from_image, img_bytes, mime, hint)
+            for w in warnings:
+                all_warnings.append(f"[รูป {idx}] {w}")
+            for t in txs:
+                fp = (
+                    t["date"],
+                    t.get("time", ""),
+                    t["ticker"],
+                    t["action"],
+                    f"{float(t['shares']):.6f}",
+                    f"{float(t['price']):.4f}",
+                )
+                if fp in seen_fp:
+                    all_warnings.append(f"[รูป {idx}] ข้ามรายการซ้ำในชุด: {t['date']} {t['ticker']} {t['action']}")
+                    continue
+                seen_fp.add(fp)
+                all_txs.append(t)
+        except Exception as e:
+            all_warnings.append(f"[รูป {idx}] อ่านไม่สำเร็จ: {e}")
+
+    warn_text = ("\n" + "\n".join(f"⚠️ {w}" for w in all_warnings[:10])) if all_warnings else ""
+    if not all_txs:
+        await msg.edit(content=f"ไม่พบรายการซื้อขายที่นำเข้าได้จาก {len(atts)} รูป{warn_text}")
+        return
+
+    all_txs.sort(key=lambda x: (x["date"], x.get("time", ""), 0 if x["action"] == "BUY" else 1, x["id"]))
+    view = ConfirmTxView(ctx.author.id, all_txs)
+    table = _format_tx_table(all_txs)
+    header = f"ตรวจพบ **{len(all_txs)} รายการ** จาก **{len(atts)} รูป** (แปลงเป็นวันซื้อขายตลาดสหรัฐฯ แล้ว){warn_text}\n"
+    if len(header) + len(table) > 1900:
+        header += f"*(แสดงสรุป {len(all_txs)} รายการ — กด Confirm & Save เพื่อบันทึกรวมทั้งหมด)*"
+        table = ""
+    await msg.edit(content=header + table + "\nกด **Confirm & Save** เพื่อบันทึก", view=view)
 
 
 @bot.command(name="add")
