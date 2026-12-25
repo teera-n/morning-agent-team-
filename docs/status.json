@@ -1,9 +1,9 @@
 {
   "system_name": "stock-briefing-agents",
   "version": "1.0.0",
-  "last_run": "2026-12-25T07:01:38+07:00",
-  "overall_status": "failed",
-  "total_duration_sec": 57.28,
+  "last_run": "2026-12-25T23:51:06.922085+00:00",
+  "overall_status": "operational",
+  "total_duration_sec": 70.33,
   "dispatch_target": "#stock-news",
   "tickers": [
     "NVDA",
@@ -13,7 +13,7 @@
     "META",
     "AAPL"
   ],
-  "run_url": "https://github.com/teera-n/stock-briefing-agents/actions/runs/51690404468",
+  "run_url": "[https://github.com/](https://github.com/)teera-n/stock-briefing-agents/actions/runs/51866683135",
   "agents": [
     {
       "step": "01",
@@ -85,8 +85,8 @@
       "sprite": "./assets/sprites/kyle-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 2.61,
-      "summary": "Scanned 34 items -> 34 fresh candidates"
+      "duration_sec": 4.1,
+      "summary": "Scanned 35 items -> 35 fresh candidates"
     },
     {
       "step": "02",
@@ -97,8 +97,8 @@
       "sprite": "./assets/sprites/nami-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 3.24,
-      "summary": "Curated 0 radar items + 1 Lab Pick (code): Memory as Program"
+      "duration_sec": 2.1,
+      "summary": "Curated 5 radar items + 1 Lab Pick (code): SafeJev: Scalable Question-Conditioned Activation Monitoring"
     },
     {
       "step": "03",
@@ -109,8 +109,8 @@
       "sprite": "./assets/sprites/leo-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 3.89,
-      "summary": "Built code artifact (3 passes): memory-as-program-prototype"
+      "duration_sec": 15.19,
+      "summary": "Built code artifact (3 passes): safejev-activation-monitor"
     },
     {
       "step": "04",
@@ -120,9 +120,9 @@
       "portrait": "./assets/portraits/som.png",
       "sprite": "./assets/sprites/som-chibi.png",
       "floor": 3,
-      "status": "error",
-      "duration_sec": 0.94,
-      "summary": "Unverified (3/3): Judge rejected: The artifact accurately implements the core mechanism of compiling experience logs into execut"
+      "status": "done",
+      "duration_sec": 0.61,
+      "summary": "Verified on attempt 3/3 · 5/5 links OK"
     },
     {
       "step": "05",
@@ -133,8 +133,8 @@
       "sprite": "./assets/sprites/nayeon-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 0.16,
-      "summary": "Saved research-notes/2026-12-24-memory-as-program-prototype · Discord: http 204"
+      "duration_sec": 0.37,
+      "summary": "Saved research-notes/2026-12-26-safejev-activation-monitor · Discord: http 204"
     }
   ],
   "floor_dispatch_targets": {
@@ -142,7 +142,7 @@
     "1": "#stock-news"
   },
   "floor_durations_sec": {
-    "3": 10.87,
+    "3": 23.92,
     "1": 46.41
   }
 }
