@@ -1,9 +1,9 @@
 {
   "system_name": "stock-briefing-agents",
   "version": "1.0.0",
-  "last_run": "2026-12-26T07:02:31+07:00",
+  "last_run": "2026-12-26T16:18:51.244566+00:00",
   "overall_status": "operational",
-  "total_duration_sec": 125.32,
+  "total_duration_sec": 111.79,
   "dispatch_target": "#stock-news",
   "tickers": [
     "NVDA",
@@ -13,7 +13,7 @@
     "META",
     "AAPL"
   ],
-  "run_url": "https://github.com/teera-n/stock-briefing-agents/actions/runs/51867765317",
+  "run_url": "[https://github.com/](https://github.com/)teera-n/stock-briefing-agents/actions/runs/51974153759",
   "agents": [
     {
       "step": "01",
@@ -85,8 +85,8 @@
       "sprite": "./assets/sprites/kyle-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 4.1,
-      "summary": "Scanned 35 items -> 35 fresh candidates"
+      "duration_sec": 4.42,
+      "summary": "Scanned 33 items -> 14 fresh candidates"
     },
     {
       "step": "02",
@@ -97,8 +97,8 @@
       "sprite": "./assets/sprites/nami-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 2.1,
-      "summary": "Curated 5 radar items + 1 Lab Pick (code): SafeJev: Scalable Question-Conditioned Activation Monitoring"
+      "duration_sec": 1.95,
+      "summary": "Curated 5 radar items + 1 Lab Pick (code): Memory in the Last Place: Stored Records for Coding Agents"
     },
     {
       "step": "03",
@@ -109,8 +109,8 @@
       "sprite": "./assets/sprites/leo-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 15.19,
-      "summary": "Built code artifact (3 passes): safejev-activation-monitor"
+      "duration_sec": 1.92,
+      "summary": "Built code artifact (2 passes): bounded-loss-agent-memory"
     },
     {
       "step": "04",
@@ -121,8 +121,8 @@
       "sprite": "./assets/sprites/som-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 0.61,
-      "summary": "Verified on attempt 3/3 · 5/5 links OK"
+      "duration_sec": 0.52,
+      "summary": "Verified on attempt 2/3 · 5/5 links OK"
     },
     {
       "step": "05",
@@ -133,8 +133,8 @@
       "sprite": "./assets/sprites/nayeon-chibi.png",
       "floor": 3,
       "status": "done",
-      "duration_sec": 0.37,
-      "summary": "Saved research-notes/2026-12-26-safejev-activation-monitor · Discord: http 204"
+      "duration_sec": 0.87,
+      "summary": "Saved research-notes/2026-12-26-bounded-loss-agent-memory · Discord: prompts:http 204 | tech:http 204 | lab:http 204"
     }
   ],
   "floor_dispatch_targets": {
@@ -142,7 +142,7 @@
     "1": "#stock-news"
   },
   "floor_durations_sec": {
-    "3": 23.92,
+    "3": 10.39,
     "1": 101.4
   }
 }
