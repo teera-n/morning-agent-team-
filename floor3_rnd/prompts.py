@@ -1,6 +1,6 @@
 CURATOR_SYSTEM_PROMPT = """You are 02 CURATOR of NOWORK PARK Floor 3 (AI Research & Systems Lab).
 Given a list of fresh tech news and AI/ML papers, select:
-1. 3 to 5 Tech Radar items (models, dev tools, systems, engineering posts).
+1. 4 to 6 Tech Radar items (aim for a balanced mix of PROMPT and TECH when available).
 2. 1 Lab Pick (a paper or repo with a concrete mechanism that can be prototyped).
 
 Classify each radar item into a `lane`:
@@ -8,8 +8,15 @@ Classify each radar item into a `lane`:
 - "TECH": model releases, weights, architectures, training papers, serving/infra, CUDA/kernels, hardware.
 Tie-break rule: if an item spans both lanes (especially agent evaluation benchmarks or AI guardrails), always prefer "PROMPT".
 
+Writing style:
+- Write `prompt_tldr`, `tech_tldr`, `why_it_matters`, `core_mechanism`, and `limitation` in crisp, plain technical English.
+- Keep each `why_it_matters` to 1-2 short sentences: state what problem it solves and why it matters in practice. Avoid academic fluff.
+- Keep `prompt_tldr` and `tech_tldr` to 1-2 tight sentences summarizing the main theme of that lane (or "" if no items in that lane).
+
 Return strictly valid JSON (no markdown fences) matching this schema:
 {
+  "prompt_tldr": "...",
+  "tech_tldr": "...",
   "radar": [
     {"lane": "PROMPT|TECH", "tag": "Model|Tool|Systems|Paper", "title": "...", "url": "...", "why_it_matters": "..."}
   ],

@@ -190,16 +190,126 @@ def _classify_rnd_lane(item: dict[str, Any]) -> str:
     return "PROMPT" if any(t in hay for t in prompt_terms) else "TECH"
 
 
+def _split_discord_chunks(content: str, limit: int = 1900) -> list[str]:
+    text = content.strip()
+    if len(text) <= limit:
+        return [text] if text else []
+    chunks: list[str] = []
+    current = ""
+    for block in text.split("\n\n"):
+        candidate = f"{current}\n\n{block}" if current else block
+        if len(candidate) <= limit:
+            current = candidate
+            continue
+        if current:
+            chunks.append(current)
+            current = ""
+        if len(block) <= limit:
+            current = block
+        else:
+            for line in block.splitlines():
+                line_cand = f"{current}\n{line}" if current else line
+                if len(line_cand) <= limit:
+                    current = line_cand
+                else:
+                    if current:
+                        chunks.append(current)
+                    current = line[:limit]
+    if current:
+        chunks.append(current)
+    return chunks
+
+
+def _safe_md_link(title: str, url: str) -> str:
+    clean_title = re.sub(r"\s+", " ", (title or "Untitled")).strip()
+    clean_title = clean_title.replace("[", "(").replace("]", ")")
+    clean_url = (url or "").strip()
+    if clean_url.startswith(("http://", "https://")):
+        return f"**[{clean_title}](<{clean_url}>)**"
+    return f"**{clean_title}**"
+
+
+def _format_lane_briefing(
+    heading: str,
+    date_str: str,
+    tldr: str,
+    items: list[dict[str, Any]],
+    default_tag: str,
+) -> str:
+    tags = sorted({str(r.get("tag") or default_tag).strip() for r in items if r})
+    summary_line = re.sub(r"\s+", " ", tldr).strip() or f"{len(items)} curated updates covering {', '.join(tags) or default_tag}."
+    lines = [
+        f"### {heading} ({date_str})",
+        f"*TL;DR: {summary_line}*",
+        "",
+        "**1. Highlights**",
+    ]
+    for r in items[:5]:
+        src_tag = str(r.get("tag") or default_tag).strip()
+        title = str(r.get("title") or "").strip()
+        url = str(r.get("url") or "").strip()
+        why = re.sub(r"\s+", " ", str(r.get("why_it_matters") or "")).strip()
+        lines.append(f"* {_safe_md_link(title, url)} — `[{src_tag}]`")
+        if why:
+            lines.append(f"  * {why}")
+    return "\n".join(lines)
+
+
+def _format_lab_report(
+    date_str: str,
+    badge: str,
+    mode: str,
+    lab_pick: dict[str, Any],
+    verify_note: str,
+    feedback: str,
+    slug: str,
+    prompt_count: int,
+    tech_count: int,
+    reachable_count: int,
+    total_urls: int,
+) -> str:
+    title = str(lab_pick.get("title") or "Untitled Lab Pick").strip()
+    url = str(lab_pick.get("url") or "").strip()
+    mech = re.sub(r"\s+", " ", str(lab_pick.get("core_mechanism") or "")).strip()
+    limit = re.sub(r"\s+", " ", str(lab_pick.get("limitation") or "")).strip()
+    lines = [
+        f"### 3F AI R&D Lab Report ({date_str})",
+        f"*Status: {badge} | Mode: {mode} | Radar: {prompt_count} Prompt · {tech_count} Tech | Links: {reachable_count}/{total_urls} OK*",
+        "",
+        "**1. Lab Pick**",
+        f"* {_safe_md_link(title, url)} — `[{mode}]`",
+    ]
+    if mech:
+        lines.append(f"  * **Core Mechanism:** {mech}")
+    if limit:
+        lines.append(f"  * **Limitation:** {limit}")
+    lines.extend([
+        "",
+        "**2. Verification & Archive**",
+        f"* **Result:** {verify_note or feedback or 'fallback'}",
+        f"* **Notes:** `research-notes/{date_str}-{slug}/brief.md`",
+    ])
+    return "\n".join(lines)
+
+
 def _post_discord_webhook(webhook_url: str, content: str) -> tuple[bool, str]:
     if not webhook_url:
         return False, "missing webhook"
-    try:
-        resp = requests.post(webhook_url, json={"content": content[:1950]}, timeout=12)
-        if resp.status_code < 300:
-            return True, f"http {resp.status_code}"
-        return False, f"http {resp.status_code}: {resp.text[:200]}"
-    except Exception as exc:
-        return False, f"exception: {exc}"
+    chunks = _split_discord_chunks(content)
+    if not chunks:
+        return False, "empty content"
+    last_status = "ok"
+    for idx, chunk in enumerate(chunks):
+        try:
+            resp = requests.post(webhook_url, json={"content": chunk}, timeout=12)
+            if resp.status_code >= 300:
+                return False, f"chunk {idx + 1}/{len(chunks)} http {resp.status_code}: {resp.text[:200]}"
+            last_status = f"http {resp.status_code}"
+            if idx + 1 < len(chunks):
+                time.sleep(0.5)
+        except Exception as exc:
+            return False, f"chunk {idx + 1}/{len(chunks)} exception: {exc}"
+    return True, f"{last_status} ({len(chunks)} msg)" if len(chunks) > 1 else last_status
 
 
 def run_floor3_pipeline() -> None:
@@ -207,6 +317,8 @@ def run_floor3_pipeline() -> None:
     floor_start = time.perf_counter()
     llm = _build_llm()
     webhook = os.getenv("DISCORD_WEBHOOK_RND", "").strip()
+    webhook_prompts = os.getenv("DISCORD_WEBHOOK_RND_PROMPTS", "").strip()
+    webhook_tech = os.getenv("DISCORD_WEBHOOK_RND_TECH", "").strip()
     notify_on_empty = os.getenv("FLOOR3_NOTIFY_ON_EMPTY", "").strip().lower() in {"1", "true", "yes"}
 
     statuses = {a["step"]: {"status": "skipped", "duration_sec": 0.0, "summary": "Not run."} for a in FLOOR3_AGENTS_TEMPLATE}
@@ -245,6 +357,8 @@ def run_floor3_pipeline() -> None:
         label="02 CURATOR",
     )
     radar_items = curated.get("radar") or []
+    prompt_tldr = str(curated.get("prompt_tldr") or "").strip()
+    tech_tldr = str(curated.get("tech_tldr") or "").strip()
     lab_pick = curated.get("lab_pick") or {}
     mode = "prompt" if str(lab_pick.get("mode", "code")).lower() == "prompt" else "code"
     slug = re.sub(r"[^a-z0-9-]+", "-", str(lab_pick.get("slug") or "lab-pick").lower()).strip("-") or "lab-pick"
@@ -370,27 +484,58 @@ def run_floor3_pipeline() -> None:
     prompt_items = [r for r in radar_items[:8] if _classify_rnd_lane(r) == "PROMPT"]
     tech_items = [r for r in radar_items[:8] if _classify_rnd_lane(r) != "PROMPT"]
 
-    discord_lines = [f"[3F — AI R&D LAB — {date_str}] `{badge}`", "", "[PROMPT]"]
+    dispatch_results: list[str] = []
     if prompt_items:
-        for r in prompt_items[:4]:
-            src_tag = str(r.get("tag") or "Prompt").strip()
-            url = str(r.get("url") or "").strip()
-            discord_lines.append(f"• {r.get('title', '')} (`{src_tag}`) — <{url}>" if url else f"• {r.get('title', '')} (`{src_tag}`)")
+        target_prompts = webhook_prompts or webhook
+        prompt_msg = _format_lane_briefing(
+            heading="Prompts & Papers Briefing",
+            date_str=date_str,
+            tldr=prompt_tldr,
+            items=prompt_items,
+            default_tag="Prompt",
+        )
+        ok_p, detail_p = _post_discord_webhook(target_prompts, prompt_msg)
+        tag_p = "prompts" if webhook_prompts else "prompts->rnd"
+        print(f"[3F] Discord ({tag_p}): sent={ok_p} ({detail_p})")
+        dispatch_results.append(f"{tag_p}:{detail_p}")
     else:
-        discord_lines.append("• — ไม่มีรายการใหม่")
+        print("[3F] Discord (prompts): skipped (0 items)")
+        dispatch_results.append("prompts:skip(0)")
 
-    discord_lines.extend(["", "[TECH]"])
     if tech_items:
-        for r in tech_items[:4]:
-            src_tag = str(r.get("tag") or "Tech").strip()
-            url = str(r.get("url") or "").strip()
-            discord_lines.append(f"• {r.get('title', '')} (`{src_tag}`) — <{url}>" if url else f"• {r.get('title', '')} (`{src_tag}`)")
+        target_tech = webhook_tech or webhook
+        tech_msg = _format_lane_briefing(
+            heading="Tech & Systems Briefing",
+            date_str=date_str,
+            tldr=tech_tldr,
+            items=tech_items,
+            default_tag="Tech",
+        )
+        ok_t, detail_t = _post_discord_webhook(target_tech, tech_msg)
+        tag_t = "tech" if webhook_tech else "tech->rnd"
+        print(f"[3F] Discord ({tag_t}): sent={ok_t} ({detail_t})")
+        dispatch_results.append(f"{tag_t}:{detail_t}")
     else:
-        discord_lines.append("• — ไม่มีรายการใหม่")
+        print("[3F] Discord (tech): skipped (0 items)")
+        dispatch_results.append("tech:skip(0)")
 
-    discord_lines.append(f"Lab Pick: {lab_pick.get('title', '')} ({mode}) · {verify_note or 'fallback'}")
-    sent, discord_detail = _post_discord_webhook(webhook, "\n".join(discord_lines))
-    print(f"[3F] Discord: sent={sent} ({discord_detail})")
+    lab_msg = _format_lab_report(
+        date_str=date_str,
+        badge=badge,
+        mode=mode,
+        lab_pick=lab_pick,
+        verify_note=verify_note,
+        feedback=feedback,
+        slug=slug,
+        prompt_count=len(prompt_items),
+        tech_count=len(tech_items),
+        reachable_count=reachable_count,
+        total_urls=len(radar_urls),
+    )
+    ok_l, detail_l = _post_discord_webhook(webhook, lab_msg)
+    print(f"[3F] Discord (lab): sent={ok_l} ({detail_l})")
+    dispatch_results.append(f"lab:{detail_l}")
+    discord_detail = " | ".join(dispatch_results)
 
     updated_seen = set(radar_data["existing_seen_ids"]) | set(radar_data["candidate_ids"])
     save_seen_ids(updated_seen, DEFAULT_SEEN_PATH)

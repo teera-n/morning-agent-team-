@@ -26,6 +26,8 @@ jobs:
           GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
           GEMINI_MODEL: ${{ secrets.GEMINI_MODEL }}
           DISCORD_WEBHOOK_RND: ${{ secrets.DISCORD_WEBHOOK_RND }}
+          DISCORD_WEBHOOK_RND_PROMPTS: ${{ secrets.DISCORD_WEBHOOK_RND_PROMPTS }}
+          DISCORD_WEBHOOK_RND_TECH: ${{ secrets.DISCORD_WEBHOOK_RND_TECH }}
           GITHUB_REPOSITORY: ${{ github.repository }}
           GITHUB_RUN_ID: ${{ github.run_id }}
         run: python -m floor3_rnd.main
